@@ -1,0 +1,31 @@
+@layer vuetify-overrides {
+  * {
+    box-sizing: border-box;
+  }
+
+  html {
+    overflow-y: auto;
+  }
+
+  body {
+    margin: 0;
+    font-family: Roboto, Arial, sans-serif;
+    background: rgb(var(--v-theme-background));
+    color: rgb(var(--v-theme-on-background));
+  }
+
+  code,
+  pre,
+  .v-code {
+    font-family: var(--v-font-mono);
+  }
+
+  .v-btn {
+    letter-spacing: 0;
+    font-weight: 800;
+  }
+
+  .v-card {
+    letter-spacing: 0;
+  }
+}
