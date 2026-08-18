@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia'
 import {
+  deleteComplaint as deleteComplaintApi,
   getComplaintById,
   getComplaints,
   updateComplaintStatus as updateComplaintStatusApi,
@@ -7,6 +8,7 @@ import {
   type ComplaintsMeta,
   type UpdateComplaintStatusPayload,
 } from '@/api'
+import { translate } from '@/utils/translate'
 
 export interface DisplayComplaint extends Complaint {
   status_label: string
@@ -69,7 +71,7 @@ export const useComplaintsStore = defineStore('complaints', {
         this.complaints = response.data
         this.meta = response.meta || null
       } catch (error) {
-        this.errorMessage = (error as Error).message || 'تعذر جلب الشكاوى.'
+      this.errorMessage = (error as Error).message || translate('system.complaintsLoad')
         this.complaints = []
         this.meta = null
       } finally {
@@ -85,7 +87,7 @@ export const useComplaintsStore = defineStore('complaints', {
         const response = await getComplaintById(complaintId)
         this.selectedComplaint = response.data
       } catch (error) {
-        this.detailsErrorMessage = (error as Error).message || 'تعذر جلب تفاصيل الشكوى.'
+      this.detailsErrorMessage = (error as Error).message || translate('system.complaintDetailsLoad')
         this.selectedComplaint = null
       } finally {
         this.loadingComplaintDetails = false
@@ -115,11 +117,35 @@ export const useComplaintsStore = defineStore('complaints', {
             : complaint,
         )
 
-        return response.message || 'تم تحديث حالة الشكوى بنجاح.'
+      return response.message || translate('system.complaintUpdated')
       } catch (error) {
-        throw new Error((error as Error).message || 'تعذر تحديث حالة الشكوى.')
+      throw new Error((error as Error).message || translate('system.complaintUpdateFailed'))
       } finally {
         this.loadingStatusUpdate = false
+      }
+    },
+
+    async deleteComplaint(complaintId: number) {
+      this.errorMessage = ''
+
+      try {
+        const response = await deleteComplaintApi(complaintId)
+        this.complaints = this.complaints.filter((complaint) => complaint.id !== complaintId)
+
+        if (this.selectedComplaint?.id === complaintId) {
+          this.selectedComplaint = null
+        }
+
+        if (this.meta) {
+          this.meta = {
+            ...this.meta,
+            total: Math.max(0, this.meta.total - 1),
+          }
+        }
+
+      return response.message || translate('system.complaintDeleted')
+      } catch (error) {
+      throw new Error((error as Error).message || translate('system.complaintDeleteFailed'))
       }
     },
 
@@ -144,12 +170,12 @@ const toDisplayComplaint = (complaint: Complaint): DisplayComplaint => ({
 const avatarLabel = (name: string) => name?.trim().charAt(0).toUpperCase() || '؟'
 
 const statusLabel = (status: string) => {
-  if (status === 'pending') return 'قيد الانتظار'
-  if (status === 'under_review') return 'قيد المراجعة'
-  if (status === 'resolved') return 'تم الحل'
-  if (status === 'rejected') return 'مرفوضة'
-  if (status === 'closed') return 'مغلقة'
-  if (status === 'accepted') return 'مقبولة'
+  if (status === 'pending') return translate('complaints.pending')
+  if (status === 'under_review') return translate('complaints.underReview')
+  if (status === 'resolved') return translate('complaints.solved')
+  if (status === 'rejected') return translate('complaints.rejected')
+  if (status === 'closed') return translate('system.statusClosed')
+  if (status === 'accepted') return translate('system.statusAccepted')
   return status
 }
 
@@ -164,9 +190,9 @@ const statusColor = (status: string) => {
 
 const reasonLabel = (reason: string) => {
   const labels: Record<string, string> = {
-    service_not_delivered: 'الخدمة لم تنفذ',
-    late_service: 'تأخير بالخدمة',
-    technical_issue: 'مشكلة تقنية',
+    service_not_delivered: translate('system.reasonNotDelivered'),
+    late_service: translate('system.reasonLate'),
+    technical_issue: translate('system.reasonTechnical'),
   }
 
   return labels[reason] || reason
@@ -174,7 +200,7 @@ const reasonLabel = (reason: string) => {
 
 const formattedDateTime = (dateString: string | null | undefined) => {
   if (!dateString) {
-    return 'غير متوفر'
+  return translate('common.unavailable')
   }
 
   return new Date(dateString).toLocaleString('ar-EG', {

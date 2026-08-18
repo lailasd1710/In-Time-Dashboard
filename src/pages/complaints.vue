@@ -8,7 +8,7 @@
         prepend-icon="mdi-refresh"
         @click="complaintsStore.loadComplaints()"
       >
-        تحديث
+        {{ t('common.refresh') }}
       </v-btn>
     </section>
 
@@ -16,7 +16,7 @@
       <v-card class="stat-card" elevation="0">
         <v-icon color="primary">mdi-message-alert-outline</v-icon>
         <div>
-          <span>إجمالي الشكاوى</span>
+        <span>{{ t('complaints.total') }}</span>
           <strong>{{ totalComplaints }}</strong>
         </div>
       </v-card>
@@ -24,7 +24,7 @@
       <v-card class="stat-card" elevation="0">
         <v-icon color="warning">mdi-timer-sand</v-icon>
         <div>
-          <span>قيد المراجعة</span>
+        <span>{{ t('complaints.underReview') }}</span>
           <strong>{{ pendingCount }}</strong>
         </div>
       </v-card>
@@ -32,7 +32,7 @@
       <v-card class="stat-card" elevation="0">
         <v-icon color="success">mdi-check-decagram-outline</v-icon>
         <div>
-          <span>منتهية</span>
+        <span>{{ t('complaints.resolved') }}</span>
           <strong>{{ resolvedCount }}</strong>
         </div>
       </v-card>
@@ -40,7 +40,7 @@
       <v-card class="stat-card" elevation="0">
         <v-icon color="info">mdi-paperclip</v-icon>
         <div>
-          <span>تحتوي مرفقات</span>
+        <span>{{ t('complaints.withAttachments') }}</span>
           <strong>{{ withAttachmentsCount }}</strong>
         </div>
       </v-card>
@@ -61,7 +61,7 @@
     <template v-else-if="complaints.length === 0">
       <v-card class="empty-state" elevation="0">
         <v-icon size="38" color="primary">mdi-message-alert-outline</v-icon>
-        <v-card-text>لا توجد شكاوى للعرض حاليًا.</v-card-text>
+        <v-card-text>{{ t('complaints.empty') }}</v-card-text>
       </v-card>
     </template>
 
@@ -106,7 +106,7 @@
               </v-avatar>
 
               <div>
-                <span>مقدم الشكوى</span>
+                <span>{{ t('complaints.complainant') }}</span>
                 <strong>{{ complaint.complainant.full_name }}</strong>
                 <small>{{ complaint.complainant.email }}</small>
               </div>
@@ -124,7 +124,7 @@
               </v-avatar>
 
               <div>
-                <span>المشتكى عليه</span>
+                <span>{{ t('complaints.complainedAgainst') }}</span>
                 <strong>{{ complaint.accused_user.full_name }}</strong>
                 <small>{{ complaint.accused_user.email }}</small>
               </div>
@@ -135,7 +135,7 @@
         <div class="complaint-side">
           <button class="service-link" type="button" @click.stop="openServiceDetails(complaint.serving_id)">
             <v-icon size="18" color="primary">mdi-briefcase-outline</v-icon>
-            <span>الخدمة #{{ complaint.serving_id }}</span>
+              <span>{{ t('complaints.serviceNumber', { id: complaint.serving_id }) }}</span>
           </button>
 
           <v-chip
@@ -144,8 +144,20 @@
             variant="tonal"
           >
             <v-icon start size="16">mdi-paperclip</v-icon>
-            {{ complaint.attachment_url ? 'يوجد مرفق' : 'بدون مرفق' }}
+              {{ complaint.attachment_url ? t('complaints.hasAttachment') : t('complaints.noAttachment') }}
           </v-chip>
+
+          <v-btn
+            variant="text"
+            color="error"
+            size="small"
+            :loading="deletingComplaintId === complaint.id"
+            :disabled="deletingComplaintId === complaint.id"
+            @click.stop="deleteComplaintCard(complaint.id)"
+          >
+            <v-icon start>mdi-delete-outline</v-icon>
+              {{ t('common.delete') }}
+          </v-btn>
 
           <v-btn icon variant="text" color="primary">
             <v-icon>mdi-arrow-left</v-icon>
@@ -153,17 +165,40 @@
         </div>
       </v-card>
     </div>
+
+    <v-dialog v-model="deleteDialog" max-width="360" persistent>
+      <v-card class="delete-dialog" elevation="0">
+        <v-card-title class="delete-dialog-title">
+          <v-icon color="error">mdi-alert-circle-outline</v-icon>
+        {{ t('complaints.confirmDelete') }}
+        </v-card-title>
+
+        <v-card-text class="delete-dialog-text">
+        {{ t('complaints.deletePrompt') }}
+        </v-card-text>
+
+        <v-card-actions class="delete-dialog-actions">
+          <v-spacer />
+        <v-btn variant="text" @click="deleteDialog = false">{{ t('common.cancel') }}</v-btn>
+          <v-btn color="error" :loading="deletingComplaintId !== null" @click="confirmDeleteComplaint">
+          {{ t('common.delete') }}
+          </v-btn>
+        </v-card-actions>
+      </v-card>
+    </v-dialog>
   </div>
 </template>
 
 <script lang="ts" setup>
-import { computed, onMounted } from 'vue'
+import { computed, onMounted, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { storeToRefs } from 'pinia'
 import { useComplaintsStore } from '@/stores/complaints'
 
 const router = useRouter()
 const complaintsStore = useComplaintsStore()
+const { t } = useI18n()
 const {
   displayComplaints: complaints,
   meta,
@@ -173,11 +208,37 @@ const {
   loadingComplaints,
   errorMessage,
 } = storeToRefs(complaintsStore)
+const deletingComplaintId = ref<number | null>(null)
+const deleteDialog = ref(false)
+const complaintIdToDelete = ref<number | null>(null)
 
 const totalComplaints = computed(() => meta.value?.total || complaints.value.length)
 
 const openComplaintDetails = (complaintId: number) => {
   router.push({ name: 'ComplaintDetails', params: { id: complaintId } })
+}
+
+const deleteComplaintCard = (complaintId: number) => {
+  complaintIdToDelete.value = complaintId
+  deleteDialog.value = true
+}
+
+const confirmDeleteComplaint = async () => {
+  if (!complaintIdToDelete.value) {
+    return
+  }
+
+  deletingComplaintId.value = complaintIdToDelete.value
+  deleteDialog.value = false
+
+  try {
+    await complaintsStore.deleteComplaint(complaintIdToDelete.value)
+  } catch (error) {
+    window.alert((error as Error).message || t('complaints.deleteError'))
+  } finally {
+    deletingComplaintId.value = null
+    complaintIdToDelete.value = null
+  }
 }
 
 const openUserProfile = (userId: number) => {
@@ -202,7 +263,8 @@ onMounted(() => {
 .complaints-toolbar,
 .stat-card,
 .complaint-card,
-.empty-state {
+.empty-state,
+.delete-dialog {
   border: 1px solid rgb(var(--v-theme-border));
   border-radius: 8px;
   background: rgb(var(--v-theme-card));
@@ -283,7 +345,20 @@ onMounted(() => {
   align-items: flex-start;
   gap: 10px;
 }
+.delete-dialog-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
 
+.delete-dialog-text {
+  color: rgb(var(--v-theme-muted));
+  line-height: 1.7;
+}
+
+.delete-dialog-actions {
+  padding-top: 0;
+}
 .complaint-id span {
   color: rgb(var(--v-theme-on-surface));
   font-size: 22px;

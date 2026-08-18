@@ -12,7 +12,7 @@
           <v-icon>mdi-chevron-right</v-icon>
         </v-btn>
 
-        <span>الصفحة {{ servicesStore.currentPage }}</span>
+        <span>{{ t('common.page', { page: servicesStore.currentPage }) }}</span>
 
         <v-btn
           icon
@@ -27,7 +27,7 @@
 
       <v-btn color="primary" variant="tonal" :loading="loadingServices" @click="servicesStore.loadServices()">
         <v-icon start>mdi-refresh</v-icon>
-        تحديث
+        {{ t('common.refresh') }}
       </v-btn>
     </section>
 
@@ -35,8 +35,8 @@
       <div class="filters-grid">
         <v-text-field
           v-model="filters.name"
-          label="اسم الخدمة"
-          placeholder="ابحث عن خدمة"
+          :label="t('services.name')"
+          :placeholder="t('services.search')"
           density="compact"
           hide-details
           variant="outlined"
@@ -49,7 +49,7 @@
           v-model="filters.serving_category_id"
           :items="categoryOptions"
           :loading="loadingCategories"
-          label="القسم"
+          :label="t('services.category')"
           density="compact"
           hide-details
           variant="outlined"
@@ -60,7 +60,7 @@
           v-model="filters.payment_unit_id"
           :items="paymentUnitOptions"
           :loading="loadingPaymentUnits"
-          label="وحدة الدفع"
+          :label="t('services.paymentUnit')"
           density="compact"
           hide-details
           variant="outlined"
@@ -69,7 +69,7 @@
 
         <v-text-field
           v-model.number="filters.serving_type_id"
-          label="رقم نوع الخدمة"
+          :label="t('services.typeId')"
           placeholder="paid / free"
           type="number"
           density="compact"
@@ -81,7 +81,7 @@
         <v-select
           v-model="filters.take"
           :items="itemsPerPageOptions"
-          label="عدد الخدمات"
+          :label="t('services.perPage')"
           density="compact"
           hide-details
           variant="outlined"
@@ -92,17 +92,17 @@
       <div class="filter-actions">
         <v-btn variant="tonal" color="info" :disabled="loadingPaymentUnits" @click="unitDialogOpen = true">
           <v-icon start>mdi-cash-plus</v-icon>
-          إضافة وحدة دفع
+          {{ t('services.addPaymentUnit') }}
         </v-btn>
 
         <v-btn color="primary" elevation="0" :loading="loadingServices" @click="servicesStore.applyFilters()">
           <v-icon start>mdi-filter-outline</v-icon>
-          تطبيق الفلتر
+          {{ t('services.applyFilter') }}
         </v-btn>
 
         <v-btn variant="tonal" color="secondary" :disabled="loadingServices" @click="servicesStore.resetFilters()">
           <v-icon start>mdi-filter-remove-outline</v-icon>
-          مسح
+          {{ t('services.clear') }}
         </v-btn>
       </div>
     </v-card>
@@ -126,7 +126,7 @@
     <template v-else-if="services.length === 0">
       <v-card class="empty-state" elevation="0">
         <v-icon size="38" color="primary">mdi-briefcase-search-outline</v-icon>
-        <v-card-text>لا توجد خدمات مطابقة للفلاتر الحالية.</v-card-text>
+        <v-card-text>{{ t('services.empty') }}</v-card-text>
       </v-card>
     </template>
 
@@ -168,32 +168,32 @@
           <div class="service-details-grid">
             <div class="detail-item">
               <v-icon size="18" color="primary">mdi-shape-outline</v-icon>
-              <span>القسم</span>
+              <span>{{ t('services.category') }}</span>
               <strong>{{ service.category_name }}</strong>
             </div>
 
             <div class="detail-item">
               <v-icon size="18" color="primary">mdi-cash-multiple</v-icon>
-              <span>التكلفة</span>
+              <span>{{ t('services.cost') }}</span>
               <strong>{{ service.cost_amount }} {{ service.unit_name }}</strong>
             </div>
 
             <div class="detail-item">
               <v-icon size="18" color="primary">mdi-tag-outline</v-icon>
-              <span>النوع</span>
+              <span>{{ t('services.type') }}</span>
               <strong>{{ service.serving_type_name }}</strong>
             </div>
 
             <div class="detail-item">
               <v-icon size="18" color="primary">mdi-account-outline</v-icon>
-              <span>مقدم الخدمة</span>
+              <span>{{ t('services.provider') }}</span>
               <strong>{{ service.user_full_name }}</strong>
             </div>
 
             <div class="detail-item detail-item-wide">
               <v-icon size="18" color="primary">mdi-map-marker-outline</v-icon>
-              <span>الموقع</span>
-              <strong>{{ service.location_address || 'غير محدد' }}</strong>
+              <span>{{ t('services.location') }}</span>
+              <strong>{{ service.location_address || t('common.unspecified') }}</strong>
             </div>
           </div>
         </div>
@@ -202,11 +202,11 @@
 
     <v-dialog v-model="unitDialogOpen" max-width="420">
       <v-card class="unit-dialog" elevation="0">
-        <v-card-title>إضافة وحدة دفع</v-card-title>
+        <v-card-title>{{ t('services.addPaymentUnit') }}</v-card-title>
         <v-card-text>
           <v-text-field
             v-model="newUnitName"
-            label="اسم الوحدة"
+            :label="t('services.unitName')"
             placeholder="USD / SYP / Hour"
             variant="outlined"
             prepend-inner-icon="mdi-cash"
@@ -215,10 +215,10 @@
         <v-card-actions>
           <v-spacer />
           <v-btn variant="text" :disabled="loadingPaymentUnits" @click="unitDialogOpen = false">
-            إلغاء
+            {{ t('common.cancel') }}
           </v-btn>
           <v-btn color="primary" :loading="loadingPaymentUnits" @click="savePaymentUnit">
-            حفظ
+            {{ t('common.save') }}
           </v-btn>
         </v-card-actions>
       </v-card>
@@ -229,12 +229,14 @@
 <script lang="ts" setup>
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { useI18n } from 'vue-i18n'
 import { storeToRefs } from 'pinia'
 import { useServicesStore } from '@/stores/services'
 
 const router = useRouter()
 const route = useRoute()
 const servicesStore = useServicesStore()
+const { t } = useI18n()
 const {
   categories,
   paymentUnitOptions,
@@ -252,7 +254,7 @@ const newUnitName = ref('')
 const itemsPerPageOptions = [5, 10, 20, 50]
 
 const categoryOptions = computed(() => [
-  { title: 'كل الأقسام', value: null },
+  { title: t('services.allCategories'), value: null },
   ...categories.value.map((category) => ({
     title: category.name,
     value: category.id,
@@ -267,7 +269,7 @@ const savePaymentUnit = async () => {
   const name = newUnitName.value.trim()
 
   if (!name) {
-    servicesStore.paymentUnitsErrorMessage = 'يرجى إدخال اسم وحدة الدفع.'
+    servicesStore.paymentUnitsErrorMessage = t('services.unitRequired')
     return
   }
 

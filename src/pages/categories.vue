@@ -4,7 +4,7 @@
       <div class="toolbar-actions">
         <v-text-field
           v-model="searchName"
-          label="بحث باسم القسم"
+          :label="t('categories.search')"
           density="compact"
           hide-details
           variant="outlined"
@@ -17,12 +17,12 @@
 
         <v-btn color="primary" variant="tonal" :loading="loadingRoot" @click="loadRootCategories">
           <v-icon start>mdi-refresh</v-icon>
-          تحديث
+          {{ t('common.refresh') }}
         </v-btn>
 
         <v-btn color="primary" elevation="0" @click="openCreateDialog(null)">
           <v-icon start>mdi-plus</v-icon>
-          قسم جديد
+          {{ t('categories.new') }}
         </v-btn>
       </div>
     </section>
@@ -39,8 +39,8 @@
       <v-card class="categories-panel" elevation="0">
         <div class="panel-header">
           <div>
-            <h3>الأقسام الرئيسية</h3>
-            <p>{{ rootCategories.length }} قسم</p>
+            <h3>{{ t('categories.roots') }}</h3>
+            <p>{{ t('categories.count', { count: rootCategories.length }) }}</p>
           </div>
         </div>
 
@@ -55,7 +55,7 @@
         <template v-else-if="rootCategories.length === 0">
           <div class="empty-state">
             <v-icon color="primary">mdi-shape-plus-outline</v-icon>
-            <span>لا توجد أقسام رئيسية.</span>
+            <span>{{ t('categories.emptyRoots') }}</span>
           </div>
         </template>
 
@@ -74,7 +74,7 @@
 
             <span class="category-content">
               <strong>{{ category.name }}</strong>
-              <small>رقم القسم: {{ category.id }}</small>
+              <small>{{ t('categories.id', { id: category.id }) }}</small>
             </span>
 
             <span class="category-actions">
@@ -94,7 +94,7 @@
                 @click.stop="openCategoryServices(category)"
               >
                 <v-icon start>mdi-briefcase-search-outline</v-icon>
-                الخدمات
+                {{ t('categories.services') }}
               </v-btn>
               <v-icon size="18">mdi-chevron-left</v-icon>
             </span>
@@ -105,8 +105,8 @@
       <v-card class="categories-panel" elevation="0">
         <div class="panel-header">
           <div>
-            <h3>الأقسام الفرعية</h3>
-            <p>{{ selectedCategory ? `تابعة إلى ${selectedCategory.name}` : 'اختر قسمًا رئيسيًا' }}</p>
+            <h3>{{ t('categories.children') }}</h3>
+            <p>{{ selectedCategory ? t('categories.belongsTo', { name: selectedCategory.name }) : t('categories.selectRoot') }}</p>
           </div>
 
           <v-btn
@@ -116,7 +116,7 @@
             @click="openCreateDialog(selectedCategory)"
           >
             <v-icon start>mdi-plus</v-icon>
-            قسم فرعي
+            {{ t('categories.newChild') }}
           </v-btn>
         </div>
 
@@ -131,14 +131,14 @@
         <template v-else-if="!selectedCategory">
           <div class="empty-state">
             <v-icon color="primary">mdi-cursor-default-click-outline</v-icon>
-            <span>اختر قسمًا لعرض الأقسام الفرعية.</span>
+            <span>{{ t('categories.selectToShow') }}</span>
           </div>
         </template>
 
         <template v-else-if="childCategories.length === 0">
           <div class="empty-state">
             <v-icon color="primary">mdi-folder-open-outline</v-icon>
-            <span>لا توجد أقسام فرعية لهذا القسم.</span>
+            <span>{{ t('categories.emptyChildren') }}</span>
           </div>
         </template>
 
@@ -153,7 +153,7 @@
               <v-icon color="primary">mdi-subdirectory-arrow-left</v-icon>
               <strong>{{ category.name }}</strong>
             </div>
-            <span>رقم القسم: {{ category.id }}</span>
+              <span>{{ t('categories.id', { id: category.id }) }}</span>
 
             <v-btn
               color="primary"
@@ -162,7 +162,7 @@
               @click="openEditDialog(category)"
             >
               <v-icon start>mdi-pencil-outline</v-icon>
-              تعديل
+                  {{ t('common.edit') }}
             </v-btn>
           </v-card>
         </div>
@@ -171,14 +171,14 @@
 
     <v-dialog v-model="dialogOpen" max-width="520">
       <v-card class="category-dialog" elevation="0">
-        <v-card-title>{{ editingCategory ? 'تعديل قسم' : 'إنشاء قسم' }}</v-card-title>
+        <v-card-title>{{ editingCategory ? t('categories.editTitle') : t('categories.createTitle') }}</v-card-title>
 
         <v-card-text>
           <v-form ref="categoryForm" @submit.prevent="saveCategory">
             <v-text-field
               v-model="form.name"
               :rules="nameRules"
-              label="اسم القسم"
+              :label="t('categories.name')"
               variant="outlined"
               color="primary"
               density="comfortable"
@@ -190,7 +190,7 @@
               :items="parentOptions"
               item-title="title"
               item-value="value"
-              label="القسم الأب"
+              :label="t('categories.parent')"
               variant="outlined"
               color="primary"
               density="comfortable"
@@ -201,9 +201,9 @@
 
         <v-card-actions>
           <v-spacer />
-          <v-btn variant="text" @click="dialogOpen = false">إلغاء</v-btn>
+          <v-btn variant="text" @click="dialogOpen = false">{{ t('common.cancel') }}</v-btn>
           <v-btn color="primary" elevation="0" :loading="saving" @click="saveCategory">
-            حفظ
+            {{ t('common.save') }}
           </v-btn>
         </v-card-actions>
       </v-card>
@@ -214,6 +214,7 @@
 <script lang="ts" setup>
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
+import { useI18n } from 'vue-i18n'
 import { useAuthStore } from '@/stores/auth'
 import {
   createCategory,
@@ -224,6 +225,7 @@ import {
 
 const router = useRouter()
 const authStore = useAuthStore()
+const { t } = useI18n()
 
 const rootCategories = ref<Category[]>([])
 const childCategories = ref<Category[]>([])
@@ -243,11 +245,11 @@ const form = ref({
 })
 
 const nameRules = [
-  (value: string) => !!value?.trim() || 'يرجى إدخال اسم القسم.',
+  (value: string) => !!value?.trim() || t('categories.nameRequired'),
 ]
 
 const parentOptions = computed(() => [
-  { title: 'قسم رئيسي', value: null },
+  { title: t('categories.root'), value: null },
   ...rootCategories.value
     .filter((category) => category.id !== editingCategory.value?.id)
     .map((category) => ({
@@ -292,7 +294,7 @@ const loadRootCategories = async () => {
       childCategories.value = []
     }
   } catch (error) {
-    errorMessage.value = (error as Error).message || 'حدث خطأ أثناء جلب الأقسام.'
+    errorMessage.value = (error as Error).message || t('categories.loadError')
     rootCategories.value = []
     childCategories.value = []
     selectedCategory.value = null
@@ -313,7 +315,7 @@ const loadChildCategories = async (category: Category) => {
 
     childCategories.value = response.data
   } catch (error) {
-    errorMessage.value = (error as Error).message || 'حدث خطأ أثناء جلب الأقسام الفرعية.'
+    errorMessage.value = (error as Error).message || t('categories.loadChildrenError')
     childCategories.value = []
   } finally {
     loadingChildren.value = false
@@ -374,7 +376,7 @@ const saveCategory = async () => {
       await updateCategory(editingCategory.value.id, {
         name: form.value.name.trim(),
       })
-      showSuccess('تم تعديل القسم بنجاح.')
+      showSuccess(t('categories.updated'))
     } else {
       const payload = {
         name: form.value.name.trim(),
@@ -382,13 +384,13 @@ const saveCategory = async () => {
       }
 
       await createCategory(payload)
-      showSuccess('تم إنشاء القسم بنجاح.')
+      showSuccess(t('categories.created'))
     }
 
     dialogOpen.value = false
     await loadRootCategories()
   } catch (error) {
-    errorMessage.value = (error as Error).message || 'تعذر حفظ القسم.'
+    errorMessage.value = (error as Error).message || t('categories.saveError')
   } finally {
     saving.value = false
   }

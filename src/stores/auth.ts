@@ -9,6 +9,8 @@ import {
   login as loginApi,
   searchUsers as searchUsersApi,
 } from '@/api'
+import { syncEchoConnection } from '@/lib/echo'
+import { translate } from '@/utils/translate'
 
 interface AuthState {
   token: string | null
@@ -40,31 +42,41 @@ export const useAuthStore = defineStore('auth', {
 
   actions: {
     loadSession() {
-      this.token = localStorage.getItem('token')
+      this.setAccessToken(localStorage.getItem('token'))
       this.user = getStoredUser()
+    },
+
+    setAccessToken(token: string | null) {
+      this.token = token
+
+      if (token) {
+        localStorage.setItem('token', token)
+      } else {
+        localStorage.removeItem('token')
+      }
+
+      syncEchoConnection(token)
     },
 
     async login(payload: LoginRequest) {
       const response = await loginApi(payload)
 
       if (!response.success || !response.token) {
-        throw new Error('فشل تسجيل الدخول.')
+        throw new Error(translate('system.loginFailed'))
       }
 
-      this.token = response.token
+      this.setAccessToken(response.token)
       this.user = response.user
 
-      localStorage.setItem('token', response.token)
       localStorage.setItem('user', JSON.stringify(response.user))
 
       return response
     },
 
     logout() {
-      this.token = null
+      this.setAccessToken(null)
       this.user = null
 
-      localStorage.removeItem('token')
       localStorage.removeItem('user')
     },
 
@@ -74,7 +86,7 @@ export const useAuthStore = defineStore('auth', {
 
     async searchUsers(payload: UsersSearchParams): Promise<SearchUsersResponse> {
       if (!this.token) {
-        throw new Error('مستخدم غير مسجل دخول')
+      throw new Error(translate('system.notAuthenticated'))
       }
 
       return searchUsersApi(payload)

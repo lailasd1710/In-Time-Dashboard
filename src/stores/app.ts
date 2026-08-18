@@ -49,6 +49,7 @@ export const useAppStore = defineStore('app', {
   }),
   getters: {
     isDark: (state) => state.theme === 'dark',
+    isRtl: (state) => state.locale === 'ar',
   },
   actions: {
     setLocale(locale: UserLocale) {

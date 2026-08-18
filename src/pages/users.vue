@@ -5,7 +5,7 @@
         <v-select
           v-model="take"
           :items="itemsPerPageOptions"
-          label="عدد المستخدمين"
+          :label="t('users.perPage')"
           density="compact"
           hide-details
           variant="outlined"
@@ -24,7 +24,7 @@
             <v-icon>mdi-chevron-right</v-icon>
           </v-btn>
 
-          <span>الصفحة {{ currentPage }}</span>
+          <span>{{ t('common.page', { page: currentPage }) }}</span>
 
           <v-btn
             icon
@@ -54,7 +54,7 @@
     <template v-else-if="users.length === 0">
       <v-card class="empty-state" elevation="0">
         <v-icon size="38" color="primary">mdi-account-search-outline</v-icon>
-        <v-card-text>لا توجد بيانات مستخدمين للعرض.</v-card-text>
+        <v-card-text>{{ t('users.empty') }}</v-card-text>
       </v-card>
     </template>
 
@@ -81,7 +81,7 @@
                   size="small"
                   variant="tonal"
                 >
-                  {{ user.is_active ? 'نشط' : 'غير نشط' }}
+                  {{ user.is_active ? t('common.active') : t('common.inactive') }}
                 </v-chip>
               </div>
               <div class="user-role">{{ user.role }}</div>
@@ -92,7 +92,7 @@
             <div class="detail-item">
               <v-icon size="18" color="primary">mdi-email-outline</v-icon>
               <div>
-                <span>البريد الإلكتروني</span>
+                <span>{{ t('common.email') }}</span>
                 <strong>{{ user.email }}</strong>
               </div>
             </div>
@@ -100,32 +100,32 @@
             <div class="detail-item">
               <v-icon size="18" color="primary">mdi-phone-outline</v-icon>
               <div>
-                <span>رقم الهاتف</span>
-                <strong>{{ user.phone_number || 'غير متوفر' }}</strong>
+                <span>{{ t('common.phone') }}</span>
+                <strong>{{ user.phone_number || t('common.unavailable') }}</strong>
               </div>
             </div>
 
             <div class="detail-item">
               <v-icon size="18" color="primary">mdi-briefcase-outline</v-icon>
               <div>
-                <span>الوظيفة الحالية</span>
-                <strong>{{ user.current_job || 'غير محددة' }}</strong>
+                <span>{{ t('common.job') }}</span>
+                <strong>{{ user.current_job || t('common.unspecifiedFeminine') }}</strong>
               </div>
             </div>
 
             <div class="detail-item">
               <v-icon size="18" color="primary">mdi-map-marker-outline</v-icon>
               <div>
-                <span>العنوان</span>
-                <strong>{{ user.address || 'غير متوفر' }}</strong>
+                <span>{{ t('common.address') }}</span>
+                <strong>{{ user.address || t('common.unavailable') }}</strong>
               </div>
             </div>
 
             <div class="detail-item">
               <v-icon size="18" color="primary">mdi-gender-male-female</v-icon>
               <div>
-                <span>الجنس</span>
-                <strong>{{ user.gender || 'غير محدد' }}</strong>
+                <span>{{ t('common.gender') }}</span>
+                <strong>{{ user.gender || t('common.unspecified') }}</strong>
               </div>
             </div>
           </div>
@@ -142,11 +142,13 @@
 <script lang="ts" setup>
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
+import { useI18n } from 'vue-i18n'
 import { useAuthStore } from '@/stores/auth'
 import type { UserListItem } from '@/api'
 
 const router = useRouter()
 const authStore = useAuthStore()
+const { t } = useI18n()
 const users = ref<UserListItem[]>([])
 const loading = ref(false)
 const errorMessage = ref('')
@@ -177,7 +179,7 @@ const loadUsers = async () => {
     users.value = response.data
     hasMore.value = response.data.length === take.value
   } catch (error) {
-    errorMessage.value = (error as Error).message || 'حدث خطأ أثناء جلب المستخدمين.'
+    errorMessage.value = (error as Error).message || t('users.loadError')
     users.value = []
     hasMore.value = false
   } finally {

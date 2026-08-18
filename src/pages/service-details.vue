@@ -2,7 +2,7 @@
   <div class="service-details-page">
     <section class="details-toolbar">
       <v-btn color="primary" variant="outlined" prepend-icon="mdi-arrow-right" @click="goBack">
-        رجوع
+      {{ t('common.back') }}
       </v-btn>
     </section>
 
@@ -46,14 +46,14 @@
           <div class="summary-location">
             <div class="summary-location-title">
               <v-icon color="primary">mdi-map-marker-radius-outline</v-icon>
-              <h4>موقع الخدمة</h4>
+              <h4>{{ t('serviceDetails.mapTitle') }}</h4>
             </div>
 
             <div v-if="mapUrl && !showMap" class="summary-map-preview">
               <v-icon color="primary">mdi-map-marker-radius-outline</v-icon>
-              <span>الخريطة جاهزة للعرض عند الحاجة.</span>
+                  <span>{{ t('serviceDetails.mapReady') }}</span>
               <v-btn color="primary" variant="tonal" size="small" @click="showMap = true">
-                عرض الخريطة
+                  {{ t('serviceDetails.showMap') }}
               </v-btn>
             </div>
 
@@ -67,7 +67,7 @@
 
             <div v-else class="summary-map-empty">
               <v-icon color="primary">mdi-map-marker-off-outline</v-icon>
-              <span>لا توجد إحداثيات متاحة.</span>
+                <span>{{ t('serviceDetails.noCoordinates') }}</span>
             </div>
 
             <p v-if="service.location_address" class="summary-address">
@@ -79,54 +79,54 @@
         <v-card class="service-info-card" elevation="0">
           <div class="info-title">
             <v-icon color="primary">mdi-information-outline</v-icon>
-            <h3>بيانات الخدمة</h3>
+          <h3>{{ t('serviceDetails.data') }}</h3>
           </div>
 
           <div class="info-grid">
             <div class="info-box">
-              <span>التكلفة</span>
+            <span>{{ t('services.cost') }}</span>
               <strong>{{ service.cost_amount }} {{ service.unit_name }}</strong>
             </div>
 
             <div class="info-box">
-              <span>القسم</span>
+            <span>{{ t('services.category') }}</span>
               <strong>{{ service.category_name }}</strong>
             </div>
 
             <div class="info-box">
-              <span>نوع الخدمة</span>
+            <span>{{ t('services.type') }}</span>
               <strong>{{ service.serving_type_name }}</strong>
             </div>
 
             <div class="info-box">
-              <span>طريقة اللقاء</span>
+            <span>{{ t('serviceDetails.meeting') }}</span>
               <strong>{{ service.meeting_type_label }}</strong>
             </div>
 
             <div class="info-box">
-              <span>مقدم الخدمة</span>
+            <span>{{ t('services.provider') }}</span>
               <button class="inline-link" type="button" @click="openServiceOwner">
                 {{ service.user_full_name }}
               </button>
             </div>
 
             <div class="info-box">
-              <span>البريد الإلكتروني</span>
+            <span>{{ t('common.email') }}</span>
               <strong>{{ service.user_email }}</strong>
             </div>
 
             <div class="info-box info-box-wide">
-              <span>العنوان</span>
-              <strong>{{ service.location_address || 'غير محدد' }}</strong>
+            <span>{{ t('common.address') }}</span>
+            <strong>{{ service.location_address || t('common.unspecified') }}</strong>
             </div>
 
             <div class="info-box">
-              <span>تاريخ الإنشاء</span>
+            <span>{{ t('common.createdAt') }}</span>
               <strong>{{ service.formatted_created_at }}</strong>
             </div>
 
             <div class="info-box">
-              <span>آخر تحديث</span>
+            <span>{{ t('common.updatedAt') }}</span>
               <strong>{{ service.formatted_updated_at }}</strong>
             </div>
           </div>
@@ -136,9 +136,9 @@
       <v-card class="comments-card" elevation="0">
         <div class="comments-header">
           <div>
-            <div class="section-kicker">التعليقات</div>
-            <h3>آراء المستخدمين</h3>
-            <p>{{ comments.length }} تعليق على هذه الخدمة.</p>
+            <div class="section-kicker">{{ t('serviceDetails.comments') }}</div>
+            <h3>{{ t('serviceDetails.reviews') }}</h3>
+            <p>{{ t('serviceDetails.commentsCount', { count: comments.length }) }}</p>
           </div>
 
           <v-btn
@@ -167,7 +167,7 @@
         <template v-else-if="comments.length === 0">
           <div class="comments-empty">
             <v-icon color="primary">mdi-comment-text-outline</v-icon>
-            <span>لا توجد تعليقات على هذه الخدمة.</span>
+              <span>{{ t('serviceDetails.emptyComments') }}</span>
           </div>
         </template>
 
@@ -202,7 +202,7 @@
                 </span>
                 <span v-if="comment.replies_count > 0">
                   <v-icon size="16">mdi-reply-outline</v-icon>
-                  {{ comment.replies_count }} رد
+                      {{ t('serviceDetails.replies', { count: comment.replies_count }) }}
                 </span>
                 <span>{{ comment.formatted_created_at }}</span>
               </div>
@@ -215,7 +215,7 @@
     <template v-else>
       <v-card class="empty-state" elevation="0">
         <v-icon size="38" color="primary">mdi-briefcase-remove-outline</v-icon>
-        <v-card-text>تعذر العثور على بيانات الخدمة.</v-card-text>
+      <v-card-text>{{ t('serviceDetails.notFound') }}</v-card-text>
       </v-card>
     </template>
   </div>
@@ -224,6 +224,7 @@
 <script lang="ts" setup>
 import { onMounted, onUnmounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { useI18n } from 'vue-i18n'
 import { storeToRefs } from 'pinia'
 import { useServicesStore } from '@/stores/services'
 import { useAuthStore } from '@/stores/auth'
@@ -231,6 +232,7 @@ import { useAuthStore } from '@/stores/auth'
 const route = useRoute()
 const router = useRouter()
 const servicesStore = useServicesStore()
+const { t } = useI18n()
 const authStore = useAuthStore()
 const showMap = ref(false)
 const {
@@ -252,7 +254,7 @@ const loadService = async () => {
   const serviceId = getServiceId()
 
   if (!serviceId) {
-    servicesStore.detailsErrorMessage = 'معرف خدمة غير صالح.'
+    servicesStore.detailsErrorMessage = t('serviceDetails.invalidId')
     return
   }
 
@@ -263,7 +265,7 @@ const loadComments = async () => {
   const serviceId = getServiceId()
 
   if (!serviceId) {
-    servicesStore.commentsErrorMessage = 'معرف خدمة غير صالح.'
+    servicesStore.commentsErrorMessage = t('serviceDetails.invalidId')
     return
   }
 
@@ -304,7 +306,7 @@ const openServiceOwner = async () => {
       openUserProfile(owner.id)
     }
   } catch {
-    servicesStore.detailsErrorMessage = 'تعذر فتح ملف مقدم الخدمة.'
+    servicesStore.detailsErrorMessage = t('serviceDetails.openProviderError')
   }
 }
 

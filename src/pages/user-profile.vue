@@ -2,7 +2,7 @@
   <div class="profile-page">
     <section class="profile-toolbar">
       <v-btn color="primary" variant="outlined" prepend-icon="mdi-arrow-right" @click="goBack">
-        رجوع
+      {{ t('common.back') }}
       </v-btn>
     </section>
 
@@ -34,7 +34,7 @@
             size="small"
             variant="tonal"
           >
-            {{ user.is_active ? 'نشط' : 'غير نشط' }}
+            {{ user.is_active ? t('common.active') : t('common.inactive') }}
           </v-chip>
 
           <v-btn
@@ -45,7 +45,7 @@
             class="block-action-btn"
             @click="toggleUserBlock"
           >
-            {{ user.is_active ? 'حظر المستخدم' : 'إلغاء الحظر' }}
+            {{ user.is_active ? t('users.block') : t('users.unblock') }}
           </v-btn>
 
           <div class="summary-contact">
@@ -55,7 +55,7 @@
             </div>
             <div>
               <v-icon size="18" color="primary">mdi-phone-outline</v-icon>
-              <span>{{ user.phone_number || 'غير متوفر' }}</span>
+          <span>{{ user.phone_number || t('common.unavailable') }}</span>
             </div>
           </div>
         </v-card>
@@ -63,47 +63,47 @@
         <v-card class="profile-details-card" elevation="0">
           <div class="details-title">
             <v-icon color="primary">mdi-card-account-details-outline</v-icon>
-            <h3>بيانات المستخدم</h3>
+          <h3>{{ t('users.profileData') }}</h3>
           </div>
 
           <div class="details-grid">
             <div class="detail-box">
-              <span>البريد الإلكتروني</span>
+            <span>{{ t('common.email') }}</span>
               <strong>{{ user.email }}</strong>
             </div>
 
             <div class="detail-box">
-              <span>رقم الهاتف</span>
-              <strong>{{ user.phone_number || 'غير متوفر' }}</strong>
+            <span>{{ t('common.phone') }}</span>
+            <strong>{{ user.phone_number || t('common.unavailable') }}</strong>
             </div>
 
             <div class="detail-box">
-              <span>الجنس</span>
-              <strong>{{ user.gender || 'غير محدد' }}</strong>
+            <span>{{ t('common.gender') }}</span>
+            <strong>{{ user.gender || t('common.unspecified') }}</strong>
             </div>
 
             <div class="detail-box">
-              <span>الحالة</span>
-              <strong>{{ user.is_active ? 'نشط' : 'غير نشط' }}</strong>
+            <span>{{ t('common.status') }}</span>
+            <strong>{{ user.is_active ? t('common.active') : t('common.inactive') }}</strong>
             </div>
 
             <div class="detail-box">
-              <span>الوظيفة الحالية</span>
-              <strong>{{ user.current_job || 'غير محددة' }}</strong>
+            <span>{{ t('common.job') }}</span>
+            <strong>{{ user.current_job || t('common.unspecifiedFeminine') }}</strong>
             </div>
 
             <div class="detail-box">
-              <span>تاريخ الولادة</span>
-              <strong>{{ user.birth_date || 'غير متوفر' }}</strong>
+            <span>{{ t('users.birthDate') }}</span>
+            <strong>{{ user.birth_date || t('common.unavailable') }}</strong>
             </div>
 
             <div class="detail-box detail-box-wide">
-              <span>العنوان</span>
-              <strong>{{ user.address || 'غير متوفر' }}</strong>
+            <span>{{ t('common.address') }}</span>
+            <strong>{{ user.address || t('common.unavailable') }}</strong>
             </div>
 
             <div class="detail-box detail-box-wide">
-              <span>أنشئ في</span>
+            <span>{{ t('users.createdAt') }}</span>
               <strong>{{ formattedDate(user.created_at) }}</strong>
             </div>
           </div>
@@ -114,7 +114,7 @@
     <template v-else>
       <v-card class="empty-state" elevation="0">
         <v-icon size="38" color="primary">mdi-account-alert-outline</v-icon>
-        <v-card-text>تعذر العثور على بيانات المستخدم.</v-card-text>
+      <v-card-text>{{ t('users.profileNotFound') }}</v-card-text>
       </v-card>
     </template>
 
@@ -130,7 +130,7 @@
 
       <template #actions>
         <v-btn variant="text" @click="snackbar.show = false">
-          إغلاق
+        {{ t('common.close') }}
         </v-btn>
       </template>
     </v-snackbar>
@@ -140,6 +140,7 @@
 <script lang="ts" setup>
 import { onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { useI18n } from 'vue-i18n'
 import { useAuthStore } from '@/stores/auth'
 import { blockUser, getUserById, unblockUser } from '@/api'
 import type { UserListItem } from '@/api'
@@ -147,6 +148,7 @@ import type { UserListItem } from '@/api'
 const router = useRouter()
 const route = useRoute()
 const authStore = useAuthStore()
+const { t } = useI18n()
 const user = ref<UserListItem | null>(null)
 const loading = ref(false)
 const loadingUserAction = ref(false)
@@ -165,7 +167,7 @@ const loadUser = async () => {
 
   const userId = Number(route.params.id)
   if (!userId || Number.isNaN(userId)) {
-    errorMessage.value = 'معرّف مستخدم غير صالح.'
+    errorMessage.value = t('users.invalidId')
     return
   }
 
@@ -176,7 +178,7 @@ const loadUser = async () => {
     const response = await getUserById(userId)
     user.value = response.data
   } catch (error) {
-    errorMessage.value = (error as Error).message || 'حدث خطأ أثناء جلب بيانات المستخدم.'
+    errorMessage.value = (error as Error).message || t('users.loadProfileError')
   } finally {
     loading.value = false
   }
@@ -207,9 +209,9 @@ const toggleUserBlock = async () => {
       : await unblockUser(user.value.id)
 
     user.value = response.data
-    showSnackbar('success', response.message || 'تم تحديث حالة المستخدم بنجاح.')
+    showSnackbar('success', response.message || t('users.updateSuccess'))
   } catch (error) {
-    showSnackbar('error', (error as Error).message || 'فشلت عملية تحديث حالة المستخدم.')
+    showSnackbar('error', (error as Error).message || t('users.updateError'))
   } finally {
     loadingUserAction.value = false
   }
@@ -217,7 +219,7 @@ const toggleUserBlock = async () => {
 
 const formattedDate = (dateString: string | null | undefined) => {
   if (!dateString) {
-    return 'غير متوفر'
+    return t('common.unavailable')
   }
 
   return new Date(dateString).toLocaleDateString('ar-EG', {

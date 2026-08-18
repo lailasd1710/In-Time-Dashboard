@@ -1,11 +1,13 @@
 <template>
-  <v-container fluid class="login-page pa-0" dir="rtl">
+  <v-container fluid class="login-page pa-0">
+    <LanguageSwitcher class="language-toggle" />
+
     <v-btn
       icon
       class="theme-toggle"
       variant="tonal"
       color="secondary"
-      :aria-label="appStore.isDark ? 'Light mode' : 'Dark mode'"
+      :aria-label="appStore.isDark ? t('common.lightMode') : t('common.darkMode')"
       @click="appStore.toggleTheme()"
     >
       <v-icon>{{ appStore.isDark ? 'mdi-weather-sunny' : 'mdi-weather-night' }}</v-icon>
@@ -21,19 +23,19 @@
   />
 </div>
 
-        <h1>لوحة تحكم In Time</h1>
+        <h1>{{ t('login.dashboard') }}</h1>
         <p>
-          واجهة إدارية لمتابعة المستخدمين والخدمات بطريقة واضحة وسريعة.
+          {{ t('login.description') }}
         </p>
 
         <div class="brand-stats">
           <div>
             <strong>24/7</strong>
-            <span>متابعة مستمرة</span>
+            <span>{{ t('login.continuousMonitoring') }}</span>
           </div>
           <div>
             <strong>+120</strong>
-            <span>خدمة نشطة</span>
+            <span>{{ t('login.activeService') }}</span>
           </div>
         </div>
       </div>
@@ -42,10 +44,10 @@
     <section class="form-panel">
       <v-card class="login-card" elevation="0">
         <div class="mb-8">
-          <p class="eyebrow">مرحبًا بعودتك</p>
-          <h2>تسجيل الدخول</h2>
+          <p class="eyebrow">{{ t('login.welcomeBack') }}</p>
+          <h2>{{ t('login.title') }}</h2>
           <p class="subtitle">
-            أدخل بيانات حسابك للانتقال إلى لوحة التحكم.
+            {{ t('login.subtitle') }}
           </p>
         </div>
 
@@ -60,7 +62,7 @@
             {{ errorMessage }}
           </v-alert>
 
-          <label class="field-label">البريد الإلكتروني</label>
+          <label class="field-label">{{ t('login.email') }}</label>
           <v-text-field
             v-model="email"
             :rules="emailRules"
@@ -74,12 +76,12 @@
             required
           />
 
-          <label class="field-label">كلمة المرور</label>
+          <label class="field-label">{{ t('login.password') }}</label>
           <v-text-field
             v-model="password"
             :rules="passwordRules"
             :type="showPassword ? 'text' : 'password'"
-            placeholder="أدخل كلمة المرور"
+            :placeholder="t('login.passwordPlaceholder')"
             variant="outlined"
             density="comfortable"
             color="primary"
@@ -100,7 +102,7 @@
             color="primary"
             elevation="0"
           >
-            دخول
+            {{ t('login.submit') }}
           </v-btn>
         </v-form>
       </v-card>
@@ -111,12 +113,15 @@
 <script lang="ts" setup>
 import { ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
+import { useI18n } from 'vue-i18n'
+import LanguageSwitcher from '@/components/LanguageSwitcher.vue'
 import { useAuthStore } from '@/stores/auth'
 import { useAppStore } from '@/stores/app'
 
 const router = useRouter()
 const authStore = useAuthStore()
 const appStore = useAppStore()
+const { t } = useI18n()
 
 const loginForm = ref<any>(null)
 const email = ref('')
@@ -126,15 +131,15 @@ const isSubmitting = ref(false)
 const errorMessage = ref('')
 
 const emailRules = [
-  (value: string) => !!value || 'يرجى إدخال البريد الإلكتروني.',
+  (value: string) => !!value || t('login.emailRequired'),
   (value: string) =>
-    /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value) || 'البريد الإلكتروني غير صالح.',
+    /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value) || t('login.emailInvalid'),
 ]
 
 const passwordRules = [
-  (value: string) => !!value || 'يرجى إدخال كلمة المرور.',
+  (value: string) => !!value || t('login.passwordRequired'),
   (value: string) =>
-    value.length >= 6 || 'يجب أن تكون كلمة المرور 6 أحرف على الأقل.',
+    value.length >= 6 || t('login.passwordMinLength'),
 ]
 
 onMounted(() => {
@@ -169,7 +174,7 @@ const login = async () => {
     errorMessage.value =
       error instanceof Error
         ? error.message
-        : 'فشل تسجيل الدخول. حاول مرة أخرى.'
+        : t('login.failed')
   } finally {
     isSubmitting.value = false
   }
@@ -191,6 +196,13 @@ const login = async () => {
   z-index: 5;
   top: 18px;
   left: 18px;
+}
+
+.language-toggle {
+  position: fixed;
+  z-index: 5;
+  top: 18px;
+  right: 18px;
 }
 
 .brand-panel {

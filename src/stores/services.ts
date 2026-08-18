@@ -13,6 +13,7 @@ import {
   type ServingComment,
   type ServingsSearchParams,
 } from '@/api'
+import { translate } from '@/utils/translate'
 
 export interface DisplayServingComment extends ServingComment {
   avatarLabel: string
@@ -128,7 +129,7 @@ export const useServicesStore = defineStore('services', {
         this.categories = response.data
         this.categoriesLoaded = true
       } catch (error) {
-        this.errorMessage = (error as Error).message || 'تعذر جلب الأقسام.'
+      this.errorMessage = (error as Error).message || translate('system.categoriesLoad')
         this.categories = []
         this.categoriesLoaded = false
       } finally {
@@ -148,7 +149,7 @@ export const useServicesStore = defineStore('services', {
         const response = await getPaymentUnits()
         this.paymentUnits = response.data
       } catch (error) {
-        this.paymentUnitsErrorMessage = (error as Error).message || 'تعذر جلب وحدات الدفع.'
+      this.paymentUnitsErrorMessage = (error as Error).message || translate('system.unitsLoad')
         this.paymentUnits = []
       } finally {
         this.loadingPaymentUnits = false
@@ -164,7 +165,7 @@ export const useServicesStore = defineStore('services', {
         this.loadingPaymentUnits = false
         await this.loadPaymentUnits()
       } catch (error) {
-        this.paymentUnitsErrorMessage = (error as Error).message || 'تعذر إنشاء وحدة الدفع.'
+      this.paymentUnitsErrorMessage = (error as Error).message || translate('system.unitCreate')
         throw error
       } finally {
         this.loadingPaymentUnits = false
@@ -183,7 +184,7 @@ export const useServicesStore = defineStore('services', {
 
         this.services = response.data
       } catch (error) {
-        this.errorMessage = (error as Error).message || 'تعذر جلب الخدمات.'
+      this.errorMessage = (error as Error).message || translate('system.servicesLoad')
         this.services = []
       } finally {
         this.loadingServices = false
@@ -222,7 +223,7 @@ export const useServicesStore = defineStore('services', {
         const response = await getServingById(serviceId)
         this.selectedService = response.data
       } catch (error) {
-        this.detailsErrorMessage = (error as Error).message || 'تعذر جلب بيانات الخدمة.'
+      this.detailsErrorMessage = (error as Error).message || translate('system.serviceDetailsLoad')
         this.selectedService = null
       } finally {
         this.loadingServiceDetails = false
@@ -237,7 +238,7 @@ export const useServicesStore = defineStore('services', {
         const response = await getServingComments(serviceId)
         this.comments = response.data
       } catch (error) {
-        this.commentsErrorMessage = (error as Error).message || 'تعذر جلب التعليقات.'
+      this.commentsErrorMessage = (error as Error).message || translate('system.commentsLoad')
         this.comments = []
       } finally {
         this.loadingComments = false
@@ -262,7 +263,7 @@ export const useServicesStore = defineStore('services', {
 
 const toDisplayServing = (service: Serving): DisplayServing => ({
   ...service,
-  status_label: service.requested ? 'مطلوبة' : 'متاحة',
+        status_label: service.requested ? translate('system.requested') : translate('system.available'),
   status_color: service.requested ? 'warning' : 'success',
   meeting_type_label: meetingTypeLabel(service.meeting_type),
   meeting_color: service.meeting_type === 'online' ? 'info' : 'secondary',
@@ -282,7 +283,7 @@ const formattedDateTime = (dateString: string) => {
 
 const formattedDate = (dateString: string | null | undefined) => {
   if (!dateString) {
-    return 'غير متوفر'
+  return translate('common.unavailable')
   }
 
   return new Date(dateString).toLocaleDateString('ar-EG', {
@@ -293,15 +294,15 @@ const formattedDate = (dateString: string | null | undefined) => {
 }
 
 const meetingTypeLabel = (type: string) => {
-  if (type === 'online') return 'عن بعد'
-  if (type === 'direct') return 'حضوري'
+  if (type === 'online') return translate('system.remote')
+  if (type === 'direct') return translate('pending.direct')
   return type
 }
 
 const paymentUnitLabel = (name: string) => {
-  if (name.toUpperCase() === 'USD') return 'دولار'
-  if (name.toUpperCase() === 'SYP') return 'ليرة سورية'
-  if (name.toLowerCase() === 'hour') return 'ساعات'
+  if (name.toUpperCase() === 'USD') return translate('system.dollar')
+  if (name.toUpperCase() === 'SYP') return translate('system.syrianPound')
+  if (name.toLowerCase() === 'hour') return translate('system.hours')
   return name
 }
 

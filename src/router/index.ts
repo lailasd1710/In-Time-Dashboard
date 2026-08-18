@@ -17,6 +17,9 @@ import ServiceDetails from '@/pages/service-details.vue'
 import Categories from '@/pages/categories.vue'
 import Complaints from '@/pages/complaints.vue'
 import ComplaintDetails from '@/pages/complaint-details.vue'
+import PendingVolunteerServices from '@/pages/pending-volunteer-services.vue'
+import Chats from '@/pages/chats.vue'
+import Reports from '@/pages/reports.vue'
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
@@ -62,6 +65,11 @@ const router = createRouter({
           name: 'Categories',
           component: Categories,
         },
+        {
+          path: 'reports',
+          name: 'Reports',
+          component: Reports,
+        },
       ],
     },
     {
@@ -81,6 +89,22 @@ const router = createRouter({
           path: 'complaints/:id',
           name: 'ComplaintDetails',
           component: ComplaintDetails,
+        },
+        {
+          path: 'pending-volunteer-services',
+          name: 'PendingVolunteerServices',
+          component: PendingVolunteerServices,
+        },
+      ],
+    },
+    {
+      path: '/chats',
+      component: Dashboard,
+      children: [
+        {
+          path: '',
+          name: 'Chats',
+          component: Chats,
         },
       ],
     },
