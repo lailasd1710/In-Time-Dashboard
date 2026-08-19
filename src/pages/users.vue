@@ -85,6 +85,12 @@
                 </v-chip>
               </div>
               <div class="user-role">{{ user.role }}</div>
+              <div v-if="user.is_identity_verified" class="verification-row">
+                <v-chip color="success" size="x-small" variant="flat" prepend-icon="mdi-check-decagram-outline">
+                  {{ t('users.verified') || 'Verified' }}
+                </v-chip>
+                <span v-if="user.identity_verified_at">{{ formatVerificationDate(user.identity_verified_at) }}</span>
+              </div>
             </div>
           </div>
 
@@ -216,6 +222,24 @@ const openUserProfile = (userId: number) => {
   router.push({ name: 'UserProfile', params: { id: userId } })
 }
 
+const formatVerificationDate = (dateString: string | null | undefined) => {
+  if (!dateString) {
+    return ''
+  }
+
+  const date = new Date(dateString)
+
+  if (Number.isNaN(date.getTime())) {
+    return ''
+  }
+
+  return new Intl.DateTimeFormat('en-GB', {
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+  }).format(date)
+}
+
 onMounted(loadUsers)
 </script>
 
@@ -331,6 +355,20 @@ onMounted(loadUsers)
   font-weight: 900;
   line-height: 1.35;
   overflow-wrap: anywhere;
+}
+
+.verification-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 6px;
+}
+
+.verification-row span {
+  color: rgb(var(--v-theme-muted));
+  font-size: 11px;
+  font-weight: 700;
 }
 
 .user-role {

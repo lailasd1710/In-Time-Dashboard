@@ -69,10 +69,14 @@
                   <p>{{ project.description || t('common.noDescription') }}</p>
 
               <div class="gallery-files">
-                <div
+                <a
                   v-for="file in project.files"
                   :key="`${project.id}-${file.id || file.file_name || file.url}`"
                   class="gallery-file"
+                  :href="resolveFileUrl(file)"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  :title="file.name || file.file_name || t('common.file')"
                 >
                   <v-img
                     v-if="isImageFile(file)"
@@ -83,9 +87,9 @@
                   />
                   <div v-else class="gallery-file-fallback">
                     <v-icon size="24" color="primary">mdi-file-document-outline</v-icon>
-                        <span>{{ file.name || file.file_name || t('common.file') }}</span>
+                    <span>{{ file.name || file.file_name || t('common.file') }}</span>
                   </div>
-                </div>
+                </a>
               </div>
             </v-card>
           </div>
@@ -294,6 +298,11 @@ const isImageFile = (file: WorkGalleryFile) => {
 
 const resolveFileUrl = (file: WorkGalleryFile) => {
   return file.url || file.file_url || file.path || ''
+}
+
+const openFile = (url: string) => {
+  if (!url) return
+  window.open(url, '_blank', 'noopener,noreferrer')
 }
 
 onMounted(() => {

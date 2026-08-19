@@ -43,6 +43,8 @@ export interface UserListItem {
   profile_picture: string | null
   role: string
   is_active: boolean
+  is_identity_verified?: boolean
+  identity_verified_at?: string | null
   created_at?: string | null
 }
 
@@ -282,6 +284,25 @@ export interface ComplaintUser {
   updated_at: string
 }
 
+export interface ComplaintDocument {
+  id?: number
+  user_id?: number
+  complaint_id?: number
+  name?: string | null
+  file_name?: string | null
+  attachment_name?: string | null
+  path?: string | null
+  file_path?: string | null
+  url?: string | null
+  file_url?: string | null
+  attachment_url?: string | null
+  mime_type?: string | null
+  party?: string | null
+  owner_type?: string | null
+  uploaded_by_role?: string | null
+  created_at?: string | null
+}
+
 export interface Complaint {
   id: number
   serving_id: number
@@ -293,6 +314,19 @@ export interface Complaint {
   admin_note: string | null
   attachment_path: string | null
   attachment_name: string | null
+  documents_requested_from: string | null
+  documents_due_at: string | null
+  complainant_documents_uploaded: boolean
+  accused_documents_uploaded: boolean
+  complainant_documents?: ComplaintDocument[] | ComplaintDocument | null
+  accused_documents?: ComplaintDocument[] | ComplaintDocument | null
+  complainant_document?: ComplaintDocument | null
+  accused_document?: ComplaintDocument | null
+  documents?: ComplaintDocument[] | null
+  complainant_document_url?: string | null
+  complainant_document_name?: string | null
+  accused_document_url?: string | null
+  accused_document_name?: string | null
   created_at: string
   updated_at: string
   attachment_url: string | null
@@ -327,6 +361,45 @@ export interface UpdateComplaintStatusResponse {
   success: boolean
   data: Partial<Complaint>
   message?: string
+}
+
+export interface PenaltyComplaint {
+  id: number
+  serving_id: number | null
+  complainant_id: number
+  accused_user_id: number
+  reason: string
+  description: string
+  status: string
+  admin_note: string | null
+  created_at: string
+  updated_at: string
+}
+
+export interface Penalty {
+  id: number
+  user_id: number
+  complaint_id: number
+  type: string
+  hours_deducted: number | null
+  reason: string
+  is_active: boolean
+  expires_at: string | null
+  created_at: string
+  updated_at: string
+  user: UserListItem
+  complaint: PenaltyComplaint
+}
+
+export interface PenaltiesResponse {
+  success: boolean
+  data: Penalty[]
+  meta?: ComplaintsMeta
+}
+
+export interface PenaltyResponse {
+  success: boolean
+  data: Penalty
 }
 
 export interface NotificationItem {
@@ -509,6 +582,17 @@ export const login = async (payload: LoginRequest): Promise<LoginResponse> => {
     return response.data
   } catch (error) {
     return handleAxiosError(error)
+  }
+}
+
+export const logout = async (): Promise<void> => {
+  try {
+    await api.post('/auth/logout')
+  } catch (error) {
+    // إذا كان الخادم رفض الطلب، لا نحظر الخروج المحلي؛ نواصل تنظيف الجلسة.
+    if (!axios.isAxiosError(error) || error.response?.status !== 401) {
+      throw error
+    }
   }
 }
 
@@ -738,6 +822,53 @@ export const updateComplaintStatus = async (
     const response = await api.put<UpdateComplaintStatusResponse>(
       `/admin/complaints/${complaintId}/status`,
       payload,
+    )
+    return response.data
+  } catch (error) {
+    return handleAxiosError(error)
+  }
+}
+
+export const getPenalties = async (page = 1): Promise<PenaltiesResponse> => {
+  try {
+    const response = await api.get<PenaltiesResponse>('/admin/penalties', {
+      params: { page },
+    })
+    return response.data
+  } catch (error) {
+    return handleAxiosError(error)
+  }
+}
+
+export const getPenaltyById = async (penaltyId: number): Promise<PenaltyResponse> => {
+  try {
+    const response = await api.get<PenaltyResponse>(`/admin/penalties/${penaltyId}`)
+    return response.data
+  } catch (error) {
+    return handleAxiosError(error)
+  }
+}
+
+export const getUserPenalties = async (
+  userId: number,
+  page = 1,
+): Promise<PenaltiesResponse> => {
+  try {
+    const response = await api.get<PenaltiesResponse>(`/admin/users/${userId}/penalties`, {
+      params: { page },
+    })
+    return response.data
+  } catch (error) {
+    return handleAxiosError(error)
+  }
+}
+
+export const deletePenalty = async (
+  penaltyId: number,
+): Promise<{ success: boolean; message?: string }> => {
+  try {
+    const response = await api.delete<{ success: boolean; message?: string }>(
+      `/admin/penalties/${penaltyId}`,
     )
     return response.data
   } catch (error) {

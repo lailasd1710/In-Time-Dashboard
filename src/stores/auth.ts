@@ -7,6 +7,7 @@ import type {
 } from '@/api'
 import {
   login as loginApi,
+  logout as logoutApi,
   searchUsers as searchUsersApi,
 } from '@/api'
 import { syncEchoConnection } from '@/lib/echo'
@@ -73,7 +74,13 @@ export const useAuthStore = defineStore('auth', {
       return response
     },
 
-    logout() {
+    async logout() {
+      try {
+        await logoutApi()
+      } catch (error) {
+        console.warn('Logout request failed, clearing local session anyway:', error)
+      }
+
       this.setAccessToken(null)
       this.user = null
 

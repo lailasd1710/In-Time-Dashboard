@@ -54,7 +54,9 @@ export const useComplaintsStore = defineStore('complaints', {
       return toDisplayComplaint(state.selectedComplaint)
     },
     pendingCount: (state) =>
-      state.complaints.filter((complaint) => ['pending', 'under_review'].includes(complaint.status)).length,
+      state.complaints.filter((complaint) =>
+        ['pending', 'under_review', 'awaiting_documents'].includes(complaint.status),
+      ).length,
     resolvedCount: (state) =>
       state.complaints.filter((complaint) => ['resolved', 'rejected'].includes(complaint.status)).length,
     withAttachmentsCount: (state) =>
@@ -172,6 +174,7 @@ const avatarLabel = (name: string) => name?.trim().charAt(0).toUpperCase() || 'Ø
 const statusLabel = (status: string) => {
   if (status === 'pending') return translate('complaints.pending')
   if (status === 'under_review') return translate('complaints.underReview')
+  if (status === 'awaiting_documents') return translate('complaints.awaitingDocuments')
   if (status === 'resolved') return translate('complaints.solved')
   if (status === 'rejected') return translate('complaints.rejected')
   if (status === 'closed') return translate('system.statusClosed')
@@ -182,6 +185,7 @@ const statusLabel = (status: string) => {
 const statusColor = (status: string) => {
   if (status === 'pending') return 'warning'
   if (status === 'under_review') return 'info'
+  if (status === 'awaiting_documents') return 'warning'
   if (['resolved', 'accepted'].includes(status)) return 'success'
   if (status === 'rejected') return 'error'
   if (status === 'closed') return 'secondary'

@@ -369,7 +369,7 @@ const navItems = computed(() => [
   { title: t('dashboard.categories'), icon: 'mdi-shape-outline', to: { name: 'Categories' }, exact: false, match: ['Categories'] },
   { title: t('dashboard.services'), icon: 'mdi-briefcase-outline', to: { name: 'Services' }, exact: false, match: ['Services', 'ServiceDetails'] },
   { title: t('dashboard.chats'), icon: 'mdi-chat-processing-outline', to: { name: 'Chats' }, exact: false, match: ['Chats'] },
-  { title: t('dashboard.complaints'), icon: 'mdi-message-alert-outline', to: { name: 'Complaints' }, exact: false, match: ['Complaints', 'ComplaintDetails'] },
+  { title: t('dashboard.complaints'), icon: 'mdi-message-alert-outline', to: { name: 'Complaints' }, exact: false, match: ['Complaints', 'ComplaintDetails', 'Penalties', 'PenaltyDetails'] },
   { title: t('dashboard.pendingServices'), icon: 'mdi-clipboard-clock-outline', to: { name: 'PendingVolunteerServices' }, exact: false, match: ['PendingVolunteerServices'] },
   { title: appStore.locale === 'ar' ? 'التقارير' : 'Reports', icon: 'mdi-file-chart-outline', to: { name: 'Reports' }, exact: false, match: ['Reports'] },
 ])
@@ -383,6 +383,8 @@ const pageTitle = computed(() => {
   if (route.name === 'ServiceDetails') return t('dashboard.serviceDetails')
   if (route.name === 'Complaints') return t('dashboard.complaints')
   if (route.name === 'ComplaintDetails') return t('dashboard.complaintDetails')
+  if (route.name === 'Penalties') return t('penalties.title')
+  if (route.name === 'PenaltyDetails') return t('penalties.detailsTitle')
   if (route.name === 'PendingVolunteerServices') return t('dashboard.pendingServices')
   if (route.name === 'Chats') return t('dashboard.chats')
   if (route.name === 'Reports') return appStore.locale === 'ar' ? 'التقارير' : 'Reports'
@@ -770,7 +772,7 @@ const logout = async () => {
     // Local Firebase cleanup is best-effort; backend token cleanup is not available in the current contract.
   }
 
-  auth.clearSession()
+  await auth.logout()
   await router.replace('/')
 }
 </script>
@@ -815,6 +817,9 @@ const logout = async () => {
 }
 
 .topbar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
   min-height: 92px;
   display: flex;
   align-items: center;
@@ -823,6 +828,8 @@ const logout = async () => {
   padding: 22px 34px;
   background: rgba(var(--v-theme-background), 0.9);
   backdrop-filter: blur(16px);
+  border-bottom: 1px solid rgb(var(--v-theme-border));
+  box-shadow: 0 8px 24px rgba(var(--v-theme-on-background), 0.06);
 }
 
 .topbar p {

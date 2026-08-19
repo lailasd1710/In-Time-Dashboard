@@ -90,27 +90,130 @@
           </div>
 
           <div class="attachment-box">
-            <div>
-              <span>{{ t('complaints.attachment') }}</span>
-              <strong>{{ complaint.attachment_name || t('complaints.noAttachmentFile') }}</strong>
+            <div class="attachment-header">
+              <div>
+                <span>{{ t('complaints.attachment') }}</span>
+                <strong>{{ complaint.attachment_name || t('complaints.noAttachmentFile') }}</strong>
+              </div>
+
+              <v-btn
+                v-if="complaint.attachment_url"
+                :href="complaint.attachment_url"
+                target="_blank"
+                rel="noopener noreferrer"
+                color="primary"
+                variant="tonal"
+                prepend-icon="mdi-open-in-new"
+              >
+                  {{ t('complaints.openAttachment') }}
+              </v-btn>
+
+              <v-icon v-else color="secondary">mdi-paperclip-off</v-icon>
             </div>
 
-            <v-btn
+            <a
               v-if="complaint.attachment_url"
+              class="attachment-preview"
               :href="complaint.attachment_url"
               target="_blank"
               rel="noopener noreferrer"
-              color="primary"
-              variant="tonal"
-              prepend-icon="mdi-open-in-new"
             >
-                {{ t('complaints.openAttachment') }}
-            </v-btn>
+              <img
+                v-if="isImageAttachment"
+                :src="complaint.attachment_url"
+                :alt="complaint.attachment_name || 'complaint attachment'"
+              />
 
-            <v-icon v-else color="secondary">mdi-paperclip-off</v-icon>
+              <div v-else class="attachment-file-preview">
+                <v-icon size="34" color="primary">mdi-file-document-outline</v-icon>
+                <span>{{ complaint.attachment_name || t('complaints.openAttachment') }}</span>
+              </div>
+            </a>
           </div>
         </v-card>
       </div>
+
+      <v-card v-if="showDocumentsSection" class="documents-card" elevation="0">
+        <div class="documents-header">
+          <div class="card-title">
+            <v-icon color="warning">mdi-file-document-multiple-outline</v-icon>
+            <div>
+              <h3>{{ t('complaints.requestedDocuments') }}</h3>
+              <p>{{ documentsRequestSummary }}</p>
+            </div>
+          </div>
+
+          <v-chip v-if="complaint.documents_due_at" color="warning" size="small" variant="tonal">
+            <v-icon start size="16">mdi-calendar-clock-outline</v-icon>
+            {{ t('complaints.documentsDue', { date: formatDocumentDate(complaint.documents_due_at) }) }}
+          </v-chip>
+        </div>
+
+        <div class="documents-parties">
+          <section
+            v-for="party in documentParties"
+            :key="party.key"
+            class="party-documents"
+          >
+            <div class="party-documents-header">
+              <div>
+                <v-icon :color="party.color">{{ party.icon }}</v-icon>
+                <span>{{ party.label }}</span>
+                <strong>{{ party.userName }}</strong>
+              </div>
+
+              <v-chip
+                :color="party.uploaded ? 'success' : 'warning'"
+                size="small"
+                variant="tonal"
+              >
+                <v-icon start size="16">
+                  {{ party.uploaded ? 'mdi-check-circle-outline' : 'mdi-clock-outline' }}
+                </v-icon>
+                {{ party.uploaded ? t('complaints.documentsUploaded') : t('complaints.awaitingUpload') }}
+              </v-chip>
+            </div>
+
+            <div v-if="party.files.length" class="documents-list">
+              <a
+                v-for="(file, index) in party.files"
+                :key="`${party.key}-${index}-${file.url}`"
+                class="document-file"
+                :href="file.url"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                <img v-if="file.isImage" :src="file.url" :alt="file.name" />
+                <div v-else class="document-file-icon">
+                  <v-icon size="30" color="primary">mdi-file-document-outline</v-icon>
+                </div>
+                <span>{{ file.name }}</span>
+                <v-icon size="18" color="primary">mdi-open-in-new</v-icon>
+              </a>
+            </div>
+
+            <div v-else class="documents-empty">
+              <v-icon :color="party.uploaded ? 'success' : 'secondary'">
+                {{ party.uploaded ? 'mdi-cloud-check-outline' : 'mdi-file-clock-outline' }}
+              </v-icon>
+              <span>
+                {{ party.uploaded
+                  ? t('complaints.uploadedFileUnavailable')
+                  : t('complaints.noDocumentsUploaded') }}
+              </span>
+            </div>
+          </section>
+        </div>
+
+        <v-alert
+          v-if="bothPartiesUploaded"
+          type="success"
+          variant="tonal"
+          icon="mdi-check-decagram-outline"
+        >
+          {{ t('complaints.bothPartiesUploaded') }}
+        </v-alert>
+      </v-card>
 
       <div class="people-layout">
         <v-card class="person-card" elevation="0">
@@ -163,6 +266,16 @@
             </v-chip>
           </div>
 
+          <v-alert
+            v-if="documentsStillPending"
+            type="warning"
+            variant="tonal"
+            density="compact"
+            class="mb-4"
+          >
+            {{ t('complaints.waitForBothBeforeStatus') }}
+          </v-alert>
+
           <v-select
             v-model="statusForm.status"
             :items="statusOptions"
@@ -182,6 +295,15 @@
             prepend-inner-icon="mdi-text-box-edit-outline"
             :disabled="loadingStatusUpdate"
           />
+
+          <v-alert
+            v-if="statusForm.status === 'awaiting_documents' && complaint?.status !== 'awaiting_documents'"
+            type="info"
+            variant="tonal"
+            density="compact"
+          >
+            {{ t('complaints.awaitingDocumentsHint') }}
+          </v-alert>
         </v-card-text>
 
         <v-card-actions>
@@ -221,7 +343,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { storeToRefs } from 'pinia'
 import { useComplaintsStore } from '@/stores/complaints'
-import type { ComplaintUser } from '@/api'
+import type { ComplaintDocument, ComplaintUser } from '@/api'
 
 const { t } = useI18n()
 
@@ -300,11 +422,176 @@ const statusForm = ref({
   admin_note: '',
 })
 const statusOptions = computed(() => [
-  { title: t('complaints.pending'), value: 'pending' },
-  { title: t('complaints.underReview'), value: 'under_review' },
-  { title: t('complaints.rejected'), value: 'rejected' },
-  { title: t('complaints.solved'), value: 'resolved' },
+  {
+    title: t('complaints.pending'),
+    value: 'pending',
+    props: { disabled: documentsStillPending.value },
+  },
+  {
+    title: t('complaints.underReview'),
+    value: 'under_review',
+    props: { disabled: documentsStillPending.value },
+  },
+  { title: t('complaints.awaitingDocuments'), value: 'awaiting_documents' },
+  {
+    title: t('complaints.rejected'),
+    value: 'rejected',
+    props: { disabled: documentsStillPending.value },
+  },
+  {
+    title: t('complaints.solved'),
+    value: 'resolved',
+    props: { disabled: documentsStillPending.value },
+  },
 ])
+type DocumentParty = 'complainant' | 'accused'
+
+interface NormalizedDocument {
+  name: string
+  url: string
+  isImage: boolean
+}
+
+const normalizeDocuments = (
+  sources: Array<ComplaintDocument | ComplaintDocument[] | null | undefined>,
+): NormalizedDocument[] => {
+  const documents = sources.flatMap(source => Array.isArray(source) ? source : source ? [source] : [])
+  const uniqueUrls = new Set<string>()
+
+  return documents.flatMap((document) => {
+    const url = document.url
+      || document.file_url
+      || document.attachment_url
+      || document.file_path
+      || document.path
+      || ''
+
+    if (!url || uniqueUrls.has(url)) return []
+    uniqueUrls.add(url)
+
+    const name = document.name
+      || document.file_name
+      || document.attachment_name
+      || decodeURIComponent(url.split('/').pop()?.split('?')[0] || '')
+      || t('common.file')
+    const isImage = document.mime_type?.startsWith('image/')
+      || /\.(png|jpe?g|gif|webp|bmp|svg)(\?.*)?$/i.test(url)
+
+    return [{ name, url, isImage }]
+  })
+}
+
+const genericDocumentsFor = (party: DocumentParty) => {
+  if (!complaint.value?.documents?.length) return []
+
+  const userId = party === 'complainant'
+    ? complaint.value.complainant_id
+    : complaint.value.accused_user_id
+  const partyAliases = party === 'complainant'
+    ? ['complainant', 'complainer']
+    : ['accused', 'accused_user', 'reported_user']
+
+  return complaint.value.documents.filter((document) => {
+    if (document.user_id) return document.user_id === userId
+    const owner = document.party || document.owner_type || document.uploaded_by_role || ''
+    return partyAliases.includes(owner.toLowerCase())
+  })
+}
+
+const documentsFor = (party: DocumentParty) => {
+  if (!complaint.value) return []
+
+  if (party === 'complainant') {
+    const fallback = complaint.value.complainant_document_url
+      ? [{
+          url: complaint.value.complainant_document_url,
+          name: complaint.value.complainant_document_name,
+        }]
+      : null
+    return normalizeDocuments([
+      complaint.value.complainant_documents,
+      complaint.value.complainant_document,
+      genericDocumentsFor(party),
+      fallback,
+    ])
+  }
+
+  const fallback = complaint.value.accused_document_url
+    ? [{
+        url: complaint.value.accused_document_url,
+        name: complaint.value.accused_document_name,
+      }]
+    : null
+  return normalizeDocuments([
+    complaint.value.accused_documents,
+    complaint.value.accused_document,
+    genericDocumentsFor(party),
+    fallback,
+  ])
+}
+
+const documentParties = computed(() => {
+  if (!complaint.value) return []
+
+  return [
+    {
+      key: 'complainant',
+      label: t('complaints.complainant'),
+      userName: complaint.value.complainant.full_name,
+      uploaded: complaint.value.complainant_documents_uploaded,
+      files: documentsFor('complainant'),
+      color: 'primary',
+      icon: 'mdi-account-alert-outline',
+    },
+    {
+      key: 'accused',
+      label: t('complaints.complainedAgainst'),
+      userName: complaint.value.accused_user.full_name,
+      uploaded: complaint.value.accused_documents_uploaded,
+      files: documentsFor('accused'),
+      color: 'secondary',
+      icon: 'mdi-account-cancel-outline',
+    },
+  ]
+})
+
+const bothPartiesUploaded = computed(() => Boolean(
+  complaint.value?.complainant_documents_uploaded
+  && complaint.value?.accused_documents_uploaded,
+))
+
+const documentsStillPending = computed(() => Boolean(
+  complaint.value?.status === 'awaiting_documents'
+  && !bothPartiesUploaded.value,
+))
+
+const showDocumentsSection = computed(() => Boolean(
+  complaint.value?.status === 'awaiting_documents'
+  || complaint.value?.documents_requested_from
+  || complaint.value?.complainant_documents_uploaded
+  || complaint.value?.accused_documents_uploaded
+  || documentParties.value.some(party => party.files.length),
+))
+
+const documentsRequestSummary = computed(() => {
+  const requestedFrom = complaint.value?.documents_requested_from?.toLowerCase()
+
+  if (['complainant', 'complainer'].includes(requestedFrom || '')) {
+    return t('complaints.requestedFromComplainant')
+  }
+  if (['accused', 'accused_user', 'reported_user'].includes(requestedFrom || '')) {
+    return t('complaints.requestedFromAccused')
+  }
+  return t('complaints.requestedFromBoth')
+})
+
+const formatDocumentDate = (dateString: string) => new Date(dateString).toLocaleString('ar-EG', {
+  year: 'numeric',
+  month: 'short',
+  day: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
+})
 const snackbar = ref({
   show: false,
   color: 'success',
@@ -338,6 +625,11 @@ const openUser = (userId: number) => {
 const openService = (serviceId: number) => {
   router.push({ name: 'ServiceDetails', params: { id: serviceId } })
 }
+
+const isImageAttachment = computed(() => {
+  const url = complaint.value?.attachment_url || ''
+  return /\.(png|jpe?g|gif|webp|bmp|svg)(\?.*)?$/i.test(url)
+})
 
 const showSnackbar = (color: 'success' | 'error', message: string) => {
   snackbar.value = {
@@ -374,6 +666,12 @@ const submitStatusUpdate = async () => {
     return
   }
 
+
+  if (documentsStillPending.value && status !== 'awaiting_documents') {
+    showSnackbar('error', t('complaints.waitForBothBeforeStatus'))
+    return
+  }
+
   try {
     const message = await complaintsStore.updateComplaintStatus(complaint.value.id, {
       status,
@@ -403,6 +701,7 @@ onUnmounted(() => {
 .details-toolbar,
 .complaint-summary,
 .admin-card,
+.documents-card,
 .person-card,
 .empty-state {
   border: 1px solid rgb(var(--v-theme-border));
@@ -428,6 +727,7 @@ onUnmounted(() => {
 
 .complaint-summary,
 .admin-card,
+.documents-card,
 .person-card {
   padding: 22px;
 }
@@ -459,6 +759,51 @@ onUnmounted(() => {
   color: rgb(var(--v-theme-muted));
   font-size: 12px;
   font-weight: 900;
+}
+
+.attachment-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.attachment-preview {
+  display: block;
+  width: 100%;
+  min-height: 160px;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1px solid rgb(var(--v-theme-border));
+  background: rgb(var(--v-theme-surface));
+  text-decoration: none;
+}
+
+.attachment-preview img {
+  display: block;
+  width: 100%;
+  max-height: 320px;
+  object-fit: contain;
+  background: rgb(var(--v-theme-surface));
+}
+
+.attachment-file-preview {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 160px;
+  padding: 18px;
+  color: rgb(var(--v-theme-on-surface));
+  text-align: center;
+}
+
+.attachment-file-preview span {
+  display: block;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
 }
 
 .summary-top strong {
@@ -575,6 +920,125 @@ onUnmounted(() => {
   color: rgb(var(--v-theme-on-surface));
   font-weight: 900;
   overflow-wrap: anywhere;
+}
+
+.documents-card {
+  display: grid;
+  gap: 18px;
+}
+
+.documents-header,
+.party-documents-header,
+.party-documents-header > div {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.documents-header,
+.party-documents-header {
+  justify-content: space-between;
+}
+
+.documents-header .card-title > div {
+  display: grid;
+  gap: 3px;
+}
+
+.documents-header p {
+  margin: 0;
+  color: rgb(var(--v-theme-muted));
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.documents-parties {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.party-documents {
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid rgb(var(--v-theme-border));
+  border-radius: 10px;
+  background: rgb(var(--v-theme-surface-light));
+}
+
+.party-documents-header span,
+.party-documents-header strong {
+  display: block;
+}
+
+.party-documents-header span {
+  color: rgb(var(--v-theme-muted));
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.party-documents-header strong {
+  font-size: 14px;
+  font-weight: 900;
+}
+
+.documents-list {
+  display: grid;
+  gap: 9px;
+  margin-top: 14px;
+}
+
+.document-file {
+  display: grid;
+  grid-template-columns: 46px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 9px;
+  border: 1px solid rgb(var(--v-theme-border));
+  border-radius: 8px;
+  background: rgb(var(--v-theme-card));
+  color: rgb(var(--v-theme-on-surface));
+  font-size: 13px;
+  font-weight: 800;
+  text-decoration: none;
+}
+
+.document-file:hover {
+  border-color: rgb(var(--v-theme-primary));
+}
+
+.document-file img,
+.document-file-icon {
+  width: 46px;
+  height: 46px;
+  border-radius: 7px;
+}
+
+.document-file img {
+  object-fit: cover;
+}
+
+.document-file-icon {
+  display: grid;
+  place-items: center;
+  background: rgba(var(--v-theme-primary), 0.08);
+}
+
+.document-file span {
+  overflow-wrap: anywhere;
+}
+
+.documents-empty {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-top: 14px;
+  padding: 13px;
+  border-radius: 8px;
+  background: rgb(var(--v-theme-card));
+  color: rgb(var(--v-theme-muted));
+  font-size: 13px;
+  line-height: 1.5;
 }
 
 .people-layout {
@@ -720,7 +1184,8 @@ onUnmounted(() => {
 
 @media (max-width: 1060px) {
   .details-layout,
-  .people-layout {
+  .people-layout,
+  .documents-parties {
     grid-template-columns: 1fr;
   }
 }
@@ -728,7 +1193,9 @@ onUnmounted(() => {
 @media (max-width: 720px) {
   .details-toolbar,
   .admin-header,
-  .attachment-box {
+  .attachment-box,
+  .documents-header,
+  .party-documents-header {
     align-items: stretch;
     flex-direction: column;
   }

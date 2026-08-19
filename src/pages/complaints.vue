@@ -1,6 +1,15 @@
 <template>
   <div class="complaints-page">
     <section class="complaints-toolbar">
+      <v-btn-toggle v-model="activeSection" color="primary" mandatory variant="outlined">
+        <v-btn value="complaints" prepend-icon="mdi-message-alert-outline">
+          {{ t('dashboard.complaints') }}
+        </v-btn>
+        <v-btn value="penalties" prepend-icon="mdi-gavel">
+          {{ t('penalties.title') }}
+        </v-btn>
+      </v-btn-toggle>
+
       <v-btn
         color="primary"
         variant="tonal"
@@ -186,11 +195,28 @@
         </v-card-actions>
       </v-card>
     </v-dialog>
+
+    <v-snackbar
+      v-model="snackbar.show"
+      :color="snackbar.color"
+      location="bottom"
+      timeout="4200"
+      multi-line
+      class="soft-snackbar"
+    >
+      {{ snackbar.message }}
+
+      <template #actions>
+        <v-btn variant="text" @click="snackbar.show = false">
+          {{ t('common.close') }}
+        </v-btn>
+      </template>
+    </v-snackbar>
   </div>
 </template>
 
 <script lang="ts" setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { storeToRefs } from 'pinia'
@@ -209,10 +235,28 @@ const {
   errorMessage,
 } = storeToRefs(complaintsStore)
 const deletingComplaintId = ref<number | null>(null)
+const activeSection = ref('complaints')
 const deleteDialog = ref(false)
 const complaintIdToDelete = ref<number | null>(null)
+const snackbar = ref({
+  show: false,
+  color: 'success' as 'success' | 'error',
+  message: '',
+})
+
+const showSnackbar = (color: 'success' | 'error', message: string) => {
+  snackbar.value = {
+    show: true,
+    color,
+    message,
+  }
+}
 
 const totalComplaints = computed(() => meta.value?.total || complaints.value.length)
+
+watch(activeSection, (section) => {
+  if (section === 'penalties') router.push({ name: 'Penalties' })
+})
 
 const openComplaintDetails = (complaintId: number) => {
   router.push({ name: 'ComplaintDetails', params: { id: complaintId } })
@@ -232,9 +276,10 @@ const confirmDeleteComplaint = async () => {
   deleteDialog.value = false
 
   try {
-    await complaintsStore.deleteComplaint(complaintIdToDelete.value)
+    const message = await complaintsStore.deleteComplaint(complaintIdToDelete.value)
+    showSnackbar('success', message)
   } catch (error) {
-    window.alert((error as Error).message || t('complaints.deleteError'))
+    showSnackbar('error', (error as Error).message || t('complaints.deleteError'))
   } finally {
     deletingComplaintId.value = null
     complaintIdToDelete.value = null
@@ -258,6 +303,11 @@ onMounted(() => {
 .complaints-page {
   display: grid;
   gap: 18px;
+}
+
+.soft-snackbar :deep(.v-snackbar__wrapper) {
+  border-radius: 16px;
+  box-shadow: 0 16px 36px rgba(var(--v-theme-on-background), 0.16);
 }
 
 .complaints-toolbar,
@@ -489,6 +539,15 @@ onMounted(() => {
   .complaints-toolbar {
     align-items: stretch;
     flex-direction: column;
+  }
+
+  .complaints-toolbar :deep(.v-btn-toggle) {
+    display: flex;
+    width: 100%;
+  }
+
+  .complaints-toolbar :deep(.v-btn-toggle .v-btn) {
+    flex: 1;
   }
 
   .stats-grid,

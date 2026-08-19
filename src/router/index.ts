@@ -17,6 +17,8 @@ import ServiceDetails from '@/pages/service-details.vue'
 import Categories from '@/pages/categories.vue'
 import Complaints from '@/pages/complaints.vue'
 import ComplaintDetails from '@/pages/complaint-details.vue'
+import Penalties from '@/pages/penalties.vue'
+import PenaltyDetails from '@/pages/penalty-details.vue'
 import PendingVolunteerServices from '@/pages/pending-volunteer-services.vue'
 import Chats from '@/pages/chats.vue'
 import Reports from '@/pages/reports.vue'
@@ -84,6 +86,16 @@ const router = createRouter({
           path: 'complaints',
           name: 'Complaints',
           component: Complaints,
+        },
+        {
+          path: 'complaints/penalties',
+          name: 'Penalties',
+          component: Penalties,
+        },
+        {
+          path: 'complaints/penalties/:id',
+          name: 'PenaltyDetails',
+          component: PenaltyDetails,
         },
         {
           path: 'complaints/:id',
