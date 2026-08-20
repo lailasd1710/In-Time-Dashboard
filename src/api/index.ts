@@ -132,6 +132,130 @@ export interface TopPerformersResponse {
   data: TopPerformer[]
 }
 
+export interface DashboardReportComplaint {
+  id: number
+  serving_id: number
+  complainant_id: number
+  accused_user_id: number
+  reason: string
+  description: string
+  status: string
+  admin_note: string | null
+  attachment_path: string | null
+  attachment_name: string | null
+  documents_requested_from: string | null
+  documents_due_at: string | null
+  complainant_documents_uploaded: boolean
+  accused_documents_uploaded: boolean
+  created_at: string
+  updated_at: string
+  serving_request_id: number | null
+  attachment_url: string | null
+}
+
+export interface DashboardComplaintPeriod {
+  period: string
+  total: number
+  complaints: DashboardReportComplaint[]
+}
+
+export interface DashboardReportData {
+  users: {
+    total_users: number
+    active_users: number
+    blocked_users: number
+    active_percentage: number
+  }
+  servings: {
+    total_servings: number
+    voluntary_servings: number
+    paid_servings: number
+    exchange_servings: number
+  }
+  complaints: {
+    total_complaints: number
+    pending: number
+    awaiting_documents: number
+    under_review: number
+    resolved: number
+    rejected: number
+  }
+  weekly_complaints: DashboardComplaintPeriod
+  monthly_complaints: DashboardComplaintPeriod
+  generated_at: string
+}
+
+export interface DashboardReportResponse {
+  success: boolean
+  data: DashboardReportData
+}
+
+export interface ReportResponse<T> {
+  success: boolean
+  data: T
+}
+
+export interface ExportedReportFile {
+  blob: Blob
+  filename: string
+}
+
+export interface RewardUser extends UserListItem {
+  services_requested_count?: number
+  weekly_service_count?: number
+  weekly_reset_at?: string | null
+  monthly_service_count?: number
+  monthly_reset_at?: string | null
+  is_identity_verified?: boolean
+  identity_verified_at?: string | null
+}
+
+export interface Reward {
+  id: number
+  user_id: number
+  hours_added: number
+  type: string
+  threshold: number
+  reason: string
+  created_at: string
+  updated_at: string
+  user?: RewardUser
+}
+
+export interface RewardsResponse {
+  success: boolean
+  data: Reward[]
+  meta?: ComplaintsMeta
+}
+
+export interface UserRewardsResponse {
+  success: boolean
+  data: Reward[]
+  total_hours_added: number
+}
+
+export interface RewardTopUser {
+  user_id: number
+  total_hours: string | number
+  user: RewardUser
+}
+
+export interface RewardTypeStatistic {
+  type: string
+  count: number
+  total_hours: string | number
+}
+
+export interface RewardStatisticsResponse {
+  success: boolean
+  data: {
+    total_rewards: number
+    total_hours_added: string | number
+    top_users: RewardTopUser[]
+    by_type: RewardTypeStatistic[]
+  }
+}
+
 export interface Serving {
   id: number
   user_id?: number | null
@@ -702,6 +826,118 @@ export const getTopPerformers = async (
 ): Promise<TopPerformersResponse> => {
   try {
     const response = await api.post<TopPerformersResponse>('/servings/top-performers', payload)
+    return response.data
+  } catch (error) {
+    return handleAxiosError(error)
+  }
+}
+
+export const getDashboardReport = async (): Promise<DashboardReportResponse> => {
+  try {
+    const response = await api.get<DashboardReportResponse>('/admin/reports/dashboard')
+    return response.data
+  } catch (error) {
+    return handleAxiosError(error)
+  }
+}
+
+export const getUsersReport = async (): Promise<ReportResponse<DashboardReportData['users']>> => {
+  try {
+    const response = await api.get<ReportResponse<DashboardReportData['users']>>(
+      '/admin/reports/users',
+    )
+    return response.data
+  } catch (error) {
+    return handleAxiosError(error)
+  }
+}
+
+export const getServingsReport = async (): Promise<ReportResponse<DashboardReportData['servings']>> => {
+  try {
+    const response = await api.get<ReportResponse<DashboardReportData['servings']>>(
+      '/admin/reports/servings',
+    )
+    return response.data
+  } catch (error) {
+    return handleAxiosError(error)
+  }
+}
+
+export const getComplaintsReport = async (): Promise<ReportResponse<DashboardReportData['complaints']>> => {
+  try {
+    const response = await api.get<ReportResponse<DashboardReportData['complaints']>>(
+      '/admin/reports/complaints',
+    )
+    return response.data
+  } catch (error) {
+    return handleAxiosError(error)
+  }
+}
+
+export const getWeeklyComplaintsReport = async (): Promise<ReportResponse<DashboardComplaintPeriod>> => {
+  try {
+    const response = await api.get<ReportResponse<DashboardComplaintPeriod>>(
+      '/admin/reports/complaints/weekly',
+    )
+    return response.data
+  } catch (error) {
+    return handleAxiosError(error)
+  }
+}
+
+export const getMonthlyComplaintsReport = async (): Promise<ReportResponse<DashboardComplaintPeriod>> => {
+  try {
+    const response = await api.get<ReportResponse<DashboardComplaintPeriod>>(
+      '/admin/reports/complaints/monthly',
+    )
+    return response.data
+  } catch (error) {
+    return handleAxiosError(error)
+  }
+}
+
+export const exportReportsExcel = async (): Promise<ExportedReportFile> => {
+  try {
+    const response = await api.get<Blob>('/admin/reports/export-excel', {
+      responseType: 'blob',
+      headers: {
+        Accept: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      },
+    })
+    const disposition = String(response.headers['content-disposition'] || '')
+    const encodedName = disposition.match(/filename\*=UTF-8''([^;]+)/i)?.[1]
+    const plainName = disposition.match(/filename="?([^";]+)"?/i)?.[1]
+    const filename = encodedName
+      ? decodeURIComponent(encodedName)
+      : plainName || 'in-time-reports.xlsx'
+
+    return { blob: response.data, filename }
+  } catch (error) {
+    return handleAxiosError(error)
+  }
+}
+
+export const getRewards = async (page = 1): Promise<RewardsResponse> => {
+  try {
+    const response = await api.get<RewardsResponse>('/admin/rewards', { params: { page } })
+    return response.data
+  } catch (error) {
+    return handleAxiosError(error)
+  }
+}
+
+export const getUserRewards = async (userId: number): Promise<UserRewardsResponse> => {
+  try {
+    const response = await api.get<UserRewardsResponse>(`/admin/rewards/users/${userId}`)
+    return response.data
+  } catch (error) {
+    return handleAxiosError(error)
+  }
+}
+
+export const getRewardStatistics = async (): Promise<RewardStatisticsResponse> => {
+  try {
+    const response = await api.get<RewardStatisticsResponse>('/admin/rewards/statistics')
     return response.data
   } catch (error) {
     return handleAxiosError(error)

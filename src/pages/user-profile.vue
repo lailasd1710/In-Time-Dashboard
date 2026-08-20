@@ -67,6 +67,16 @@
             {{ t('penalties.showUserPenalties') }}
           </v-btn>
 
+          <v-btn
+            class="rewards-action-btn"
+            color="success"
+            prepend-icon="mdi-gift-outline"
+            variant="tonal"
+            @click="openUserRewards"
+          >
+            {{ t('rewards.viewUserRewards') }}
+          </v-btn>
+
           <div class="summary-contact">
             <div>
               <v-icon size="18" color="primary">mdi-email-outline</v-icon>
@@ -204,6 +214,69 @@
       </v-card>
     </v-dialog>
 
+    <v-dialog v-model="rewardsDialog" max-width="700" scrollable>
+      <v-card class="rewards-dialog" elevation="12">
+        <v-card-title class="rewards-dialog-title">
+          <div>
+            <v-icon color="success">mdi-gift-outline</v-icon>
+            <span>{{ t('rewards.userRewards') }}</span>
+          </div>
+          <v-btn icon="mdi-close" variant="text" @click="rewardsDialog = false" />
+        </v-card-title>
+
+        <v-card-subtitle v-if="user" class="rewards-dialog-subtitle">
+          {{ user.full_name }}
+        </v-card-subtitle>
+
+        <v-card-text class="rewards-dialog-content">
+          <v-alert v-if="rewardsError" class="mb-3" color="error" type="error" variant="tonal">
+            {{ rewardsError }}
+          </v-alert>
+
+          <template v-if="loadingRewards">
+            <v-skeleton-loader type="article" />
+            <v-skeleton-loader type="article" />
+          </template>
+
+          <template v-else>
+            <div class="user-rewards-total">
+              <v-icon color="success" size="32">mdi-clock-plus-outline</v-icon>
+              <div>
+                <span>{{ t('rewards.userTotalHours') }}</span>
+                <strong>{{ userRewardsTotal }}</strong>
+              </div>
+            </div>
+
+            <div v-if="userRewards.length > 0" class="profile-rewards-list">
+              <article v-for="reward in userRewards" :key="reward.id">
+                <div class="profile-reward-icon" :class="`profile-reward-icon--${reward.type}`">
+                  <v-icon>{{ rewardTypeIcon(reward.type) }}</v-icon>
+                </div>
+                <div>
+                  <div class="profile-reward-heading">
+                    <strong>{{ rewardTypeLabel(reward.type) }}</strong>
+                    <v-chip color="success" size="x-small" variant="tonal">
+                      {{ t('rewards.hoursAddedValue', { count: reward.hours_added }) }}
+                    </v-chip>
+                  </div>
+                  <p>{{ reward.reason }}</p>
+                  <span>
+                    {{ t('rewards.thresholdValue', { count: reward.threshold }) }}
+                    · {{ formatRewardDate(reward.created_at) }}
+                  </span>
+                </div>
+              </article>
+            </div>
+
+            <div v-else class="profile-rewards-empty">
+              <v-icon color="primary" size="40">mdi-gift-off-outline</v-icon>
+              <strong>{{ t('rewards.emptyUserRewards') }}</strong>
+            </div>
+          </template>
+        </v-card-text>
+      </v-card>
+    </v-dialog>
+
     <v-snackbar
       v-model="snackbar.show"
       :color="snackbar.color"
@@ -228,8 +301,8 @@ import { onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { useAuthStore } from '@/stores/auth'
-import { blockUser, getUserById, getUserPenalties, unblockUser } from '@/api'
-import type { UserListItem } from '@/api'
+import { blockUser, getUserById, getUserPenalties, getUserRewards, unblockUser } from '@/api'
+import type { Reward, UserListItem } from '@/api'
 import { toDisplayPenalty, type DisplayPenalty } from '@/stores/penalties'
 
 const router = useRouter()
@@ -245,6 +318,11 @@ const penaltiesError = ref('')
 const userPenalties = ref<DisplayPenalty[]>([])
 const penaltiesPage = ref(1)
 const penaltiesLastPage = ref(1)
+const rewardsDialog = ref(false)
+const loadingRewards = ref(false)
+const rewardsError = ref('')
+const userRewards = ref<Reward[]>([])
+const userRewardsTotal = ref(0)
 const errorMessage = ref('')
 const snackbar = ref({
   show: false,
@@ -309,6 +387,45 @@ const openUserPenalties = () => {
 const openPenaltyDetails = (penaltyId: number) => {
   penaltiesDialog.value = false
   router.push({ name: 'PenaltyDetails', params: { id: penaltyId } })
+}
+
+const rewardTypeLabel = (type: string) => {
+  if (type === 'weekly') return t('rewards.weekly')
+  if (type === 'monthly') return t('rewards.monthly')
+  if (type === 'lifetime') return t('rewards.lifetime')
+  return type
+}
+
+const rewardTypeIcon = (type: string) => {
+  if (type === 'weekly') return 'mdi-calendar-week-outline'
+  if (type === 'monthly') return 'mdi-calendar-month-outline'
+  if (type === 'lifetime') return 'mdi-star-circle-outline'
+  return 'mdi-gift-outline'
+}
+
+const formatRewardDate = (value: string) => new Intl.DateTimeFormat('ar-SY', {
+  dateStyle: 'medium',
+  timeStyle: 'short',
+}).format(new Date(value))
+
+const openUserRewards = async () => {
+  if (!user.value) return
+
+  rewardsDialog.value = true
+  loadingRewards.value = true
+  rewardsError.value = ''
+  userRewards.value = []
+  userRewardsTotal.value = 0
+
+  try {
+    const response = await getUserRewards(user.value.id)
+    userRewards.value = response.data
+    userRewardsTotal.value = response.total_hours_added
+  } catch (error) {
+    rewardsError.value = (error as Error).message || t('rewards.userLoadError')
+  } finally {
+    loadingRewards.value = false
+  }
 }
 
 watch(penaltiesPage, page => {
@@ -497,6 +614,149 @@ onMounted(loadUser)
   width: 100%;
   border-radius: 12px;
   font-weight: 900;
+}
+
+.rewards-action-btn {
+  width: 100%;
+  border-radius: 12px;
+  font-weight: 900;
+}
+
+.rewards-dialog {
+  border: 1px solid rgb(var(--v-theme-border));
+  border-radius: 14px;
+  background: rgb(var(--v-theme-card));
+  color: rgb(var(--v-theme-on-surface));
+}
+
+.rewards-dialog-title,
+.rewards-dialog-title > div {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.rewards-dialog-title {
+  justify-content: space-between;
+  padding-bottom: 4px;
+  font-weight: 900;
+}
+
+.rewards-dialog-subtitle {
+  color: rgb(var(--v-theme-muted));
+  opacity: 1;
+}
+
+.rewards-dialog-content {
+  min-height: 250px;
+  padding-top: 20px;
+}
+
+.user-rewards-total {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 14px;
+  padding: 15px;
+  border-radius: 12px;
+  background: rgba(var(--v-theme-success), 0.09);
+}
+
+.user-rewards-total div {
+  display: grid;
+  gap: 2px;
+}
+
+.user-rewards-total span {
+  color: rgb(var(--v-theme-muted));
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.user-rewards-total strong {
+  color: rgb(var(--v-theme-success));
+  font-size: 25px;
+  font-weight: 900;
+}
+
+.profile-rewards-list {
+  display: grid;
+  gap: 10px;
+}
+
+.profile-rewards-list article {
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+  padding: 13px;
+  border: 1px solid rgb(var(--v-theme-border));
+  border-radius: 11px;
+  background: rgb(var(--v-theme-surface-light));
+}
+
+.profile-rewards-list article > div:last-child {
+  flex: 1;
+  min-width: 0;
+}
+
+.profile-reward-icon {
+  display: grid;
+  flex: 0 0 auto;
+  place-items: center;
+  width: 43px;
+  height: 43px;
+  border-radius: 10px;
+  color: rgb(var(--v-theme-primary));
+  background: rgba(var(--v-theme-primary), 0.1);
+}
+
+.profile-reward-icon--weekly {
+  color: rgb(var(--v-theme-info));
+  background: rgba(var(--v-theme-info), 0.1);
+}
+
+.profile-reward-icon--monthly {
+  color: rgb(var(--v-theme-warning));
+  background: rgba(var(--v-theme-warning), 0.12);
+}
+
+.profile-reward-icon--lifetime {
+  color: rgb(var(--v-theme-success));
+  background: rgba(var(--v-theme-success), 0.1);
+}
+
+.profile-reward-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 9px;
+}
+
+.profile-reward-heading strong {
+  font-size: 14px;
+  font-weight: 900;
+}
+
+.profile-rewards-list p {
+  margin: 5px 0;
+  color: rgb(var(--v-theme-muted));
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.profile-rewards-list article span {
+  color: rgb(var(--v-theme-muted));
+  font-size: 10px;
+  font-weight: 800;
+}
+
+.profile-rewards-empty {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  padding: 40px 18px;
+  color: rgb(var(--v-theme-muted));
+  text-align: center;
 }
 
 .penalties-dialog {

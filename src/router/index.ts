@@ -22,6 +22,7 @@ import PenaltyDetails from '@/pages/penalty-details.vue'
 import PendingVolunteerServices from '@/pages/pending-volunteer-services.vue'
 import Chats from '@/pages/chats.vue'
 import Reports from '@/pages/reports.vue'
+import Rewards from '@/pages/rewards.vue'
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
@@ -71,6 +72,11 @@ const router = createRouter({
           path: 'reports',
           name: 'Reports',
           component: Reports,
+        },
+        {
+          path: 'rewards',
+          name: 'Rewards',
+          component: Rewards,
         },
       ],
     },

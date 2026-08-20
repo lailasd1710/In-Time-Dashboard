@@ -372,6 +372,7 @@ const navItems = computed(() => [
   { title: t('dashboard.complaints'), icon: 'mdi-message-alert-outline', to: { name: 'Complaints' }, exact: false, match: ['Complaints', 'ComplaintDetails', 'Penalties', 'PenaltyDetails'] },
   { title: t('dashboard.pendingServices'), icon: 'mdi-clipboard-clock-outline', to: { name: 'PendingVolunteerServices' }, exact: false, match: ['PendingVolunteerServices'] },
   { title: appStore.locale === 'ar' ? 'التقارير' : 'Reports', icon: 'mdi-file-chart-outline', to: { name: 'Reports' }, exact: false, match: ['Reports'] },
+  { title: t('dashboard.rewards'), icon: 'mdi-gift-outline', to: { name: 'Rewards' }, exact: false, match: ['Rewards'] },
 ])
 
 const isNavActive = (names: string[]) => names.includes(String(route.name || ''))
@@ -388,6 +389,7 @@ const pageTitle = computed(() => {
   if (route.name === 'PendingVolunteerServices') return t('dashboard.pendingServices')
   if (route.name === 'Chats') return t('dashboard.chats')
   if (route.name === 'Reports') return appStore.locale === 'ar' ? 'التقارير' : 'Reports'
+  if (route.name === 'Rewards') return t('dashboard.rewards')
   return t('dashboard.overview')
 })
 
