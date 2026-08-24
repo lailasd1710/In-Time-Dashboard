@@ -67,15 +67,15 @@
           clearable
         />
 
-        <v-text-field
-          v-model.number="filters.serving_type_id"
-          :label="t('services.typeId')"
-          placeholder="paid / free"
-          type="number"
+        <v-select
+          v-model="filters.serving_type_id"
+          :items="serviceTypeOptions"
+          clearable
           density="compact"
           hide-details
+          :label="t('services.serviceType')"
+          :loading="loadingServingTypes"
           variant="outlined"
-          clearable
         />
 
         <v-select
@@ -113,6 +113,10 @@
 
     <v-alert v-if="paymentUnitsErrorMessage" type="error" variant="tonal">
       {{ paymentUnitsErrorMessage }}
+    </v-alert>
+
+    <v-alert v-if="servingTypesErrorMessage" type="error" variant="tonal">
+      {{ servingTypesErrorMessage }}
     </v-alert>
 
     <template v-if="loadingServices">
@@ -240,18 +244,38 @@ const { t } = useI18n()
 const {
   categories,
   paymentUnitOptions,
+  servingTypes,
   displayServices: services,
   filters,
   loadingCategories,
   loadingPaymentUnits,
+  loadingServingTypes,
   loadingServices,
   errorMessage,
   paymentUnitsErrorMessage,
+  servingTypesErrorMessage,
 } = storeToRefs(servicesStore)
 const unitDialogOpen = ref(false)
 const newUnitName = ref('')
 
 const itemsPerPageOptions = [5, 10, 20, 50]
+const serviceTypeDefinitions = [
+  {
+    aliases: ['volunt', 'free', 'تطوع'],
+    fallbackValue: 1,
+    titleKey: 'services.voluntary',
+  },
+  {
+    aliases: ['exchange', 'barter', 'تبادل'],
+    fallbackValue: 3,
+    titleKey: 'services.exchange',
+  },
+  {
+    aliases: ['paid', 'مدفوع'],
+    fallbackValue: 2,
+    titleKey: 'services.paid',
+  },
+]
 
 const categoryOptions = computed(() => [
   { title: t('services.allCategories'), value: null },
@@ -260,6 +284,57 @@ const categoryOptions = computed(() => [
     value: category.id,
   })),
 ])
+
+const serviceTypeOptions = computed(() => {
+  const matchedTypeIds = new Set<number>()
+  const knownOptions = serviceTypeDefinitions.map(definition => {
+    const matchingType = servingTypes.value.find(type => serviceTypeMatches(type.name, definition.aliases))
+
+    if (matchingType) {
+      matchedTypeIds.add(matchingType.id)
+    }
+
+    return {
+      title: t(definition.titleKey),
+      value: matchingType?.id ?? definition.fallbackValue,
+    }
+  })
+  const additionalOptions = servingTypes.value
+    .filter(type => !matchedTypeIds.has(type.id))
+    .map(type => ({
+      title: serviceTypeLabel(type.name),
+      value: type.id,
+    }))
+
+  return [
+    { title: t('services.allTypes'), value: null },
+    ...knownOptions,
+    ...additionalOptions,
+  ]
+})
+
+function serviceTypeMatches (name: string, aliases: string[]) {
+  const normalizedName = name.trim().toLocaleLowerCase()
+  return aliases.some(alias => normalizedName.includes(alias))
+}
+
+function serviceTypeLabel (name: string) {
+  const normalizedName = name.trim().toLocaleLowerCase()
+
+  if (normalizedName.includes('volunt') || normalizedName.includes('free') || normalizedName.includes('تطوع')) {
+    return t('services.voluntary')
+  }
+
+  if (normalizedName.includes('exchange') || normalizedName.includes('barter') || normalizedName.includes('تبادل')) {
+    return t('services.exchange')
+  }
+
+  if (normalizedName.includes('paid') || normalizedName.includes('مدفوع')) {
+    return t('services.paid')
+  }
+
+  return name
+}
 
 const openServiceDetails = (serviceId: number) => {
   router.push({ name: 'ServiceDetails', params: { id: serviceId } })
@@ -292,6 +367,7 @@ onMounted(async () => {
   await Promise.all([
     servicesStore.loadCategories(),
     servicesStore.loadPaymentUnits(),
+    servicesStore.loadServingTypes(),
     servicesStore.loadServices(),
   ])
 })

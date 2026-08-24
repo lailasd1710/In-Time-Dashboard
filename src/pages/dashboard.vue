@@ -787,6 +787,10 @@ const logout = async () => {
 }
 
 .dashboard-sidebar {
+  position: fixed !important;
+  top: 0 !important;
+  height: 100dvh !important;
+  max-height: 100dvh !important;
   border-inline-end: 1px solid rgb(var(--v-theme-border));
   background: rgb(var(--v-theme-sidebar));
 }

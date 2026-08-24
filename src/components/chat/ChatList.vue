@@ -248,6 +248,12 @@
     margin: 0 20px 16px;
   }
 
+  .chat-search :deep(.v-field) {
+    --v-input-control-height: 15px;
+    --v-field-padding-bottom: 3px;
+    font-size: 13px;
+  }
+
   .chat-type-toggle {
     width: calc(100% - 40px);
     display: grid;

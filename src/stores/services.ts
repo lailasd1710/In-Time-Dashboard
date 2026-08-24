@@ -4,6 +4,7 @@ import {
   getPaymentUnits,
   getServingById,
   getServingComments,
+  getServingTypes,
   searchCategories,
   searchServings,
   type Category,
@@ -12,6 +13,7 @@ import {
   type Serving,
   type ServingComment,
   type ServingsSearchParams,
+  type ServingType,
 } from '@/api'
 import { translate } from '@/utils/translate'
 
@@ -33,17 +35,20 @@ export interface DisplayServing extends Serving {
 interface ServicesState {
   categories: Category[]
   paymentUnits: PaymentUnit[]
+  servingTypes: ServingType[]
   services: Serving[]
   selectedService: Serving | null
   comments: ServingComment[]
   filters: ServingsSearchParams
   loadingCategories: boolean
   loadingPaymentUnits: boolean
+  loadingServingTypes: boolean
   loadingServices: boolean
   loadingServiceDetails: boolean
   loadingComments: boolean
   errorMessage: string
   paymentUnitsErrorMessage: string
+  servingTypesErrorMessage: string
   detailsErrorMessage: string
   commentsErrorMessage: string
   categoriesLoaded: boolean
@@ -62,17 +67,20 @@ export const useServicesStore = defineStore('services', {
   state: (): ServicesState => ({
     categories: [],
     paymentUnits: [],
+    servingTypes: [],
     services: [],
     selectedService: null,
     comments: [],
     filters: defaultFilters(),
     loadingCategories: false,
     loadingPaymentUnits: false,
+    loadingServingTypes: false,
     loadingServices: false,
     loadingServiceDetails: false,
     loadingComments: false,
     errorMessage: '',
     paymentUnitsErrorMessage: '',
+    servingTypesErrorMessage: '',
     detailsErrorMessage: '',
     commentsErrorMessage: '',
     categoriesLoaded: false,
@@ -153,6 +161,25 @@ export const useServicesStore = defineStore('services', {
         this.paymentUnits = []
       } finally {
         this.loadingPaymentUnits = false
+      }
+    },
+
+    async loadServingTypes () {
+      if (this.loadingServingTypes || this.servingTypes.length > 0) {
+        return
+      }
+
+      this.loadingServingTypes = true
+      this.servingTypesErrorMessage = ''
+
+      try {
+        const response = await getServingTypes()
+        this.servingTypes = response.data
+      } catch (error) {
+        this.servingTypesErrorMessage = (error as Error).message || translate('home.servingTypesError')
+        this.servingTypes = []
+      } finally {
+        this.loadingServingTypes = false
       }
     },
 

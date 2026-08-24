@@ -64,6 +64,14 @@ export const resolveNotificationRoute = (
     }
   }
 
+  const requestId = getRouteId(data, 'request_id')
+    ?? getRouteId(data, 'serving_request_id')
+  if (requestId !== null) {
+    return {
+      name: 'PendingVolunteerServices',
+    }
+  }
+
   const servingId = getRouteId(data, 'serving_id')
   if (servingId !== null) {
     return {
@@ -91,11 +99,6 @@ export const resolveNotificationRoute = (
       name: 'UserProfile',
       params: { id: userId },
     }
-  }
-
-  const requestId = getRouteId(data, 'request_id')
-  if (requestId !== null) {
-    return null
   }
 
   return null

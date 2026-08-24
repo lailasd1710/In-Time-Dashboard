@@ -1,24 +1,34 @@
 <template>
   <div class="complaints-page">
     <section class="complaints-toolbar">
-      <v-btn-toggle v-model="activeSection" color="primary" mandatory variant="outlined">
-        <v-btn value="complaints" prepend-icon="mdi-message-alert-outline">
-          {{ t('dashboard.complaints') }}
-        </v-btn>
-        <v-btn value="penalties" prepend-icon="mdi-gavel">
-          {{ t('penalties.title') }}
-        </v-btn>
-      </v-btn-toggle>
+      <div class="toolbar-copy">
+        <div class="toolbar-icon"><v-icon>mdi-message-alert-outline</v-icon></div>
+        <div>
+          <h1>{{ t('complaints.pageTitle') }}</h1>
+          <p>{{ t('complaints.pageSubtitle') }}</p>
+        </div>
+      </div>
 
-      <v-btn
-        color="primary"
-        variant="tonal"
-        :loading="loadingComplaints"
-        prepend-icon="mdi-refresh"
-        @click="complaintsStore.loadComplaints()"
-      >
-        {{ t('common.refresh') }}
-      </v-btn>
+      <div class="toolbar-actions">
+        <v-btn-toggle v-model="activeSection" color="primary" mandatory variant="outlined">
+          <v-btn value="complaints" prepend-icon="mdi-message-alert-outline">
+            {{ t('complaints.complaintsTab') }}
+          </v-btn>
+          <v-btn value="penalties" prepend-icon="mdi-gavel">
+            {{ t('penalties.title') }}
+          </v-btn>
+        </v-btn-toggle>
+
+        <v-btn
+          color="primary"
+          variant="tonal"
+          :loading="loadingComplaints"
+          prepend-icon="mdi-refresh"
+          @click="complaintsStore.loadComplaints()"
+        >
+          {{ t('common.refresh') }}
+        </v-btn>
+      </div>
     </section>
 
     <div class="stats-grid">
@@ -31,29 +41,67 @@
       </v-card>
 
       <v-card class="stat-card" elevation="0">
-        <v-icon color="warning">mdi-timer-sand</v-icon>
+        <v-icon color="warning">mdi-file-clock-outline</v-icon>
+        <div>
+        <span>{{ t('complaints.awaitingDocuments') }}</span>
+          <strong>{{ awaitingDocumentsCount }}</strong>
+        </div>
+      </v-card>
+
+      <v-card class="stat-card" elevation="0">
+        <v-icon color="info">mdi-magnify-scan</v-icon>
         <div>
         <span>{{ t('complaints.underReview') }}</span>
-          <strong>{{ pendingCount }}</strong>
+          <strong>{{ underReviewCount }}</strong>
         </div>
       </v-card>
 
       <v-card class="stat-card" elevation="0">
         <v-icon color="success">mdi-check-decagram-outline</v-icon>
         <div>
-        <span>{{ t('complaints.resolved') }}</span>
+        <span>{{ t('complaintLabels.resolved') }}</span>
           <strong>{{ resolvedCount }}</strong>
         </div>
       </v-card>
-
-      <v-card class="stat-card" elevation="0">
-        <v-icon color="info">mdi-paperclip</v-icon>
-        <div>
-        <span>{{ t('complaints.withAttachments') }}</span>
-          <strong>{{ withAttachmentsCount }}</strong>
-        </div>
-      </v-card>
     </div>
+
+    <v-card class="filters-card" elevation="0">
+      <v-text-field
+        v-model="searchQuery"
+        :label="t('complaints.searchLabel')"
+        prepend-inner-icon="mdi-magnify"
+        variant="outlined"
+        density="comfortable"
+        clearable
+        hide-details
+      />
+      <v-select
+        v-model="statusFilter"
+        :items="statusFilterOptions"
+        :label="t('complaints.statusFilter')"
+        prepend-inner-icon="mdi-list-status"
+        variant="outlined"
+        density="comfortable"
+        hide-details
+      />
+      <v-select
+        v-model="outcomeFilter"
+        :items="outcomeFilterOptions"
+        :label="t('complaints.outcomeFilter')"
+        prepend-inner-icon="mdi-scale-balance"
+        variant="outlined"
+        density="comfortable"
+        hide-details
+      />
+      <v-btn
+        variant="text"
+        prepend-icon="mdi-filter-off-outline"
+        :disabled="!hasActiveFilters"
+        @click="clearFilters"
+      >
+        {{ t('complaints.clearFilters') }}
+      </v-btn>
+    </v-card>
 
     <v-alert v-if="errorMessage" type="error" variant="tonal">
       {{ errorMessage }}
@@ -67,16 +115,16 @@
       </v-row>
     </template>
 
-    <template v-else-if="complaints.length === 0">
+    <template v-else-if="filteredComplaints.length === 0">
       <v-card class="empty-state" elevation="0">
         <v-icon size="38" color="primary">mdi-message-alert-outline</v-icon>
-        <v-card-text>{{ t('complaints.empty') }}</v-card-text>
+        <v-card-text>{{ hasActiveFilters ? t('complaints.noFilterResults') : t('complaints.empty') }}</v-card-text>
       </v-card>
     </template>
 
     <div v-else class="complaints-list">
       <v-card
-        v-for="complaint in complaints"
+        v-for="complaint in filteredComplaints"
         :key="complaint.id"
         class="complaint-card"
         elevation="0"
@@ -86,6 +134,15 @@
           <span>#{{ complaint.id }}</span>
           <v-chip :color="complaint.status_color" size="small" variant="tonal">
             {{ complaint.status_label }}
+          </v-chip>
+          <v-chip
+            v-if="complaint.status === 'resolved' && complaint.outcome"
+            :color="complaint.outcome_color"
+            size="small"
+            variant="flat"
+          >
+            <v-icon start size="15">mdi-scale-balance</v-icon>
+            {{ complaint.outcome_label }}
           </v-chip>
         </div>
 
@@ -146,6 +203,21 @@
             <v-icon size="18" color="primary">mdi-briefcase-outline</v-icon>
               <span>{{ t('complaints.serviceNumber', { id: complaint.serving_id }) }}</span>
           </button>
+
+          <span v-if="complaint.serving_request_id" class="request-reference">
+            <v-icon size="17">mdi-file-link-outline</v-icon>
+            {{ t('complaints.requestNumber', { id: complaint.serving_request_id }) }}
+          </span>
+
+          <v-chip
+            v-if="complaint.status === 'awaiting_documents'"
+            color="warning"
+            size="small"
+            variant="tonal"
+          >
+            <v-icon start size="16">mdi-file-clock-outline</v-icon>
+            {{ requestedFromLabel(complaint.documents_requested_from) }}
+          </v-chip>
 
           <v-chip
             :color="complaint.attachment_url ? 'info' : 'secondary'"
@@ -221,16 +293,15 @@ import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { storeToRefs } from 'pinia'
 import { useComplaintsStore } from '@/stores/complaints'
+import type { DocumentsRequestedFrom } from '@/api'
 
 const router = useRouter()
 const complaintsStore = useComplaintsStore()
 const { t } = useI18n()
 const {
-  displayComplaints: complaints,
+  displayComplaints: allComplaints,
   meta,
-  pendingCount,
   resolvedCount,
-  withAttachmentsCount,
   loadingComplaints,
   errorMessage,
 } = storeToRefs(complaintsStore)
@@ -238,6 +309,9 @@ const deletingComplaintId = ref<number | null>(null)
 const activeSection = ref('complaints')
 const deleteDialog = ref(false)
 const complaintIdToDelete = ref<number | null>(null)
+const searchQuery = ref('')
+const statusFilter = ref('all')
+const outcomeFilter = ref('all')
 const snackbar = ref({
   show: false,
   color: 'success' as 'success' | 'error',
@@ -252,7 +326,61 @@ const showSnackbar = (color: 'success' | 'error', message: string) => {
   }
 }
 
-const totalComplaints = computed(() => meta.value?.total || complaints.value.length)
+const totalComplaints = computed(() => meta.value?.total || allComplaints.value.length)
+const awaitingDocumentsCount = computed(() =>
+  allComplaints.value.filter(complaint => complaint.status === 'awaiting_documents').length,
+)
+const underReviewCount = computed(() =>
+  allComplaints.value.filter(complaint => complaint.status === 'under_review').length,
+)
+const statusFilterOptions = computed(() => [
+  { title: t('complaints.allStatuses'), value: 'all' },
+  { title: t('complaints.pending'), value: 'pending' },
+  { title: t('complaints.awaitingDocuments'), value: 'awaiting_documents' },
+  { title: t('complaints.underReview'), value: 'under_review' },
+  { title: t('complaintLabels.resolved'), value: 'resolved' },
+])
+const outcomeFilterOptions = computed(() => [
+  { title: t('complaints.allOutcomes'), value: 'all' },
+  { title: t('complaintLabels.inFavorOfComplainant'), value: 'justified' },
+  { title: t('complaintLabels.inFavorOfAccused'), value: 'unjustified' },
+])
+const hasActiveFilters = computed(() => Boolean(
+  searchQuery.value?.trim()
+  || statusFilter.value !== 'all'
+  || outcomeFilter.value !== 'all',
+))
+const filteredComplaints = computed(() => {
+  const query = searchQuery.value?.trim().toLocaleLowerCase() || ''
+
+  return allComplaints.value.filter((complaint) => {
+    const matchesStatus = statusFilter.value === 'all' || complaint.status === statusFilter.value
+    const matchesOutcome = outcomeFilter.value === 'all' || complaint.outcome === outcomeFilter.value
+    const searchable = [
+      complaint.id,
+      complaint.reason_label,
+      complaint.description,
+      complaint.complainant.full_name,
+      complaint.accused_user.full_name,
+      complaint.serving_id,
+      complaint.serving_request_id,
+    ].filter(value => value !== null && value !== undefined).join(' ').toLocaleLowerCase()
+
+    return matchesStatus && matchesOutcome && (!query || searchable.includes(query))
+  })
+})
+
+const clearFilters = () => {
+  searchQuery.value = ''
+  statusFilter.value = 'all'
+  outcomeFilter.value = 'all'
+}
+
+const requestedFromLabel = (party: DocumentsRequestedFrom | null) => {
+  if (party === 'complainant') return t('complaints.requestedFromComplainantShort')
+  if (party === 'accused') return t('complaints.requestedFromAccusedShort')
+  return t('complaints.requestedFromBothShort')
+}
 
 watch(activeSection, (section) => {
   if (section === 'penalties') router.push({ name: 'Penalties' })
@@ -311,6 +439,7 @@ onMounted(() => {
 }
 
 .complaints-toolbar,
+.filters-card,
 .stat-card,
 .complaint-card,
 .empty-state,
@@ -329,10 +458,55 @@ onMounted(() => {
   padding: 22px;
 }
 
+.toolbar-copy,
+.toolbar-actions,
+.request-reference {
+  display: flex;
+  align-items: center;
+}
+
+.toolbar-copy {
+  gap: 13px;
+}
+
+.toolbar-icon {
+  display: grid;
+  width: 46px;
+  height: 46px;
+  place-items: center;
+  border-radius: 12px;
+  background: rgba(var(--v-theme-primary), 0.1);
+  color: rgb(var(--v-theme-primary));
+}
+
+.toolbar-copy h1 {
+  margin: 0;
+  font-size: 21px;
+  font-weight: 900;
+}
+
+.toolbar-copy p {
+  margin: 3px 0 0;
+  color: rgb(var(--v-theme-muted));
+  font-size: 13px;
+}
+
+.toolbar-actions {
+  gap: 10px;
+}
+
 .stats-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 12px;
+}
+
+.filters-card {
+  display: grid;
+  grid-template-columns: minmax(220px, 1.4fr) repeat(2, minmax(170px, 0.8fr)) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 14px;
 }
 
 .stat-card {
@@ -394,6 +568,13 @@ onMounted(() => {
   flex-direction: column;
   align-items: flex-start;
   gap: 10px;
+}
+
+.request-reference {
+  gap: 6px;
+  color: rgb(var(--v-theme-muted));
+  font-size: 12px;
+  font-weight: 800;
 }
 .delete-dialog-title {
   display: flex;
@@ -528,6 +709,10 @@ onMounted(() => {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
+  .filters-card {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
   .complaint-side {
     grid-column: 1 / -1;
     flex-direction: row;
@@ -537,6 +722,11 @@ onMounted(() => {
 
 @media (max-width: 720px) {
   .complaints-toolbar {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .toolbar-actions {
     align-items: stretch;
     flex-direction: column;
   }
@@ -551,6 +741,7 @@ onMounted(() => {
   }
 
   .stats-grid,
+  .filters-card,
   .complaint-card,
   .people-grid,
   .complaint-header {

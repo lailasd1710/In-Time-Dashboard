@@ -43,6 +43,7 @@ export interface UserListItem {
   profile_picture: string | null
   role: string
   is_active: boolean
+  block_source?: 'admin' | 'suspension' | 'ban' | null
   is_identity_verified?: boolean
   identity_verified_at?: string | null
   created_at?: string | null
@@ -139,11 +140,14 @@ export interface DashboardReportComplaint {
   accused_user_id: number
   reason: string
   description: string
-  status: string
+  status: ComplaintStatus
+  outcome?: ComplaintOutcome | null
+  resolved_at?: string | null
+  resolved_by?: number | null
   admin_note: string | null
   attachment_path: string | null
   attachment_name: string | null
-  documents_requested_from: string | null
+  documents_requested_from: DocumentsRequestedFrom | null
   documents_due_at: string | null
   complainant_documents_uploaded: boolean
   accused_documents_uploaded: boolean
@@ -178,7 +182,6 @@ export interface DashboardReportData {
     awaiting_documents: number
     under_review: number
     resolved: number
-    rejected: number
   }
   weekly_complaints: DashboardComplaintPeriod
   monthly_complaints: DashboardComplaintPeriod
@@ -267,6 +270,7 @@ export interface Serving {
   location_lng: string | null
   location_address: string | null
   meeting_type: string
+  status?: string
   created_at: string
   updated_at: string
   user_full_name: string
@@ -276,6 +280,9 @@ export interface Serving {
   serving_type_name: string
   requested: boolean
   isOwner: boolean
+  rate?: number | null
+  canBeRated?: boolean
+  userPreviousRate?: number | null
 }
 
 export interface ServingsSearchParams {
@@ -403,6 +410,7 @@ export interface ComplaintUser {
   profile_picture: string | null
   role: string
   is_active: boolean
+  block_source?: 'admin' | 'suspension' | 'ban' | null
   email_verified_at: string | null
   created_at: string
   updated_at: string
@@ -417,6 +425,7 @@ export interface ComplaintDocument {
   attachment_name?: string | null
   path?: string | null
   file_path?: string | null
+  stored_path?: string | null
   url?: string | null
   file_url?: string | null
   attachment_url?: string | null
@@ -424,8 +433,16 @@ export interface ComplaintDocument {
   party?: string | null
   owner_type?: string | null
   uploaded_by_role?: string | null
+  uploader_id?: number | null
+  uploader_role?: string | null
+  original_name?: string | null
+  originalFilename?: string | null
   created_at?: string | null
 }
+
+export type ComplaintStatus = 'pending' | 'awaiting_documents' | 'under_review' | 'resolved'
+export type ComplaintOutcome = 'justified' | 'unjustified'
+export type DocumentsRequestedFrom = 'complainant' | 'accused' | 'both'
 
 export interface Complaint {
   id: number
@@ -434,14 +451,15 @@ export interface Complaint {
   accused_user_id: number
   reason: string
   description: string
-  status: string
+  status: ComplaintStatus
+  outcome?: ComplaintOutcome | null
   admin_note: string | null
   attachment_path: string | null
   attachment_name: string | null
-  documents_requested_from: string | null
+  documents_requested_from: DocumentsRequestedFrom | null
   documents_due_at: string | null
-  complainant_documents_uploaded: boolean
-  accused_documents_uploaded: boolean
+  complainant_documents_uploaded?: boolean
+  accused_documents_uploaded?: boolean
   complainant_documents?: ComplaintDocument[] | ComplaintDocument | null
   accused_documents?: ComplaintDocument[] | ComplaintDocument | null
   complainant_document?: ComplaintDocument | null
@@ -451,6 +469,9 @@ export interface Complaint {
   complainant_document_name?: string | null
   accused_document_url?: string | null
   accused_document_name?: string | null
+  serving_request_id?: number | null
+  resolved_at?: string | null
+  resolved_by?: number | ComplaintUser | null
   created_at: string
   updated_at: string
   attachment_url: string | null
@@ -477,8 +498,11 @@ export interface ComplaintResponse {
 }
 
 export interface UpdateComplaintStatusPayload {
-  status: string
+  status: ComplaintStatus
+  outcome?: ComplaintOutcome | null
   admin_note: string | null
+  documents_requested_from?: DocumentsRequestedFrom | null
+  documents_due_at?: string | null
 }
 
 export interface UpdateComplaintStatusResponse {

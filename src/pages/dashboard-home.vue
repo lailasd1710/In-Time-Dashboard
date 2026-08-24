@@ -102,6 +102,14 @@
               <v-chip :color="statusColor(complaint.status)" size="small" variant="tonal">
                 {{ statusLabel(complaint.status) }}
               </v-chip>
+              <v-chip
+                v-if="complaint.outcome"
+                :color="complaint.outcome === 'justified' ? 'success' : 'secondary'"
+                size="x-small"
+                variant="flat"
+              >
+                {{ complaint.outcome === 'justified' ? t('complaintLabels.inFavorOfComplainant') : t('complaintLabels.inFavorOfAccused') }}
+              </v-chip>
             </div>
 
             <p class="complaint-description">{{ complaint.description }}</p>
@@ -348,8 +356,7 @@
           { label: t('complaints.pending'), value: report.value.complaints.pending },
           { label: t('complaints.awaitingDocuments'), value: report.value.complaints.awaiting_documents },
           { label: t('complaints.underReview'), value: report.value.complaints.under_review },
-          { label: t('complaints.solved'), value: report.value.complaints.resolved },
-          { label: t('complaints.rejected'), value: report.value.complaints.rejected },
+          { label: t('complaintLabels.resolved'), value: report.value.complaints.resolved },
         ],
       },
     ]
@@ -385,8 +392,7 @@
       pending: t('complaints.pending'),
       awaiting_documents: t('complaints.awaitingDocuments'),
       under_review: t('complaints.underReview'),
-      resolved: t('complaints.solved'),
-      rejected: t('complaints.rejected'),
+      resolved: t('complaintLabels.resolved'),
     }
     return labels[status] || status
   }
@@ -396,7 +402,6 @@
     if (status === 'awaiting_documents') return 'orange'
     if (status === 'under_review') return 'info'
     if (status === 'resolved') return 'success'
-    if (status === 'rejected') return 'error'
     return 'secondary'
   }
 

@@ -43,6 +43,32 @@
             </v-chip>
           </div>
 
+          <div class="service-rating">
+            <div class="service-rating-heading">
+              <div>
+                <v-icon color="warning">mdi-star-circle-outline</v-icon>
+                <span>{{ t('ratings.serviceRating') }}</span>
+              </div>
+            </div>
+
+            <div class="service-rating-value">
+              <v-rating
+                active-color="warning"
+                color="warning"
+                density="compact"
+                half-increments
+                :model-value="service.rate ?? 0"
+                readonly
+                size="24"
+              />
+
+              <strong v-if="service.rate !== null && service.rate !== undefined">
+                {{ t('ratings.outOfFive', { rating: formatRating(service.rate) }) }}
+              </strong>
+              <strong v-else>{{ t('ratings.noRating') }}</strong>
+            </div>
+          </div>
+
           <div class="summary-location">
             <div class="summary-location-title">
               <v-icon color="primary">mdi-map-marker-radius-outline</v-icon>
@@ -101,6 +127,11 @@
             <div class="info-box">
             <span>{{ t('serviceDetails.meeting') }}</span>
               <strong>{{ service.meeting_type_label }}</strong>
+            </div>
+
+            <div v-if="service.status" class="info-box">
+            <span>{{ t('common.status') }}</span>
+              <strong>{{ serviceStatusLabel(service.status) }}</strong>
             </div>
 
             <div class="info-box">
@@ -276,6 +307,19 @@ const goBack = () => {
   router.back()
 }
 
+const formatRating = (rating: number) => {
+  return Number(rating).toLocaleString(undefined, {
+    maximumFractionDigits: 1,
+    minimumFractionDigits: Number(rating) % 1 === 0 ? 0 : 1,
+  })
+}
+
+const serviceStatusLabel = (status: string) => {
+  if (status === 'active') return t('common.active')
+  if (status === 'inactive') return t('common.inactive')
+  return status
+}
+
 const openUserProfile = (userId: number) => {
   router.push({ name: 'UserProfile', params: { id: userId } })
 }
@@ -390,6 +434,48 @@ onUnmounted(() => {
   display: flex;
   gap: 8px;
   flex-wrap: wrap;
+}
+
+.service-rating {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid rgba(var(--v-theme-warning), 0.28);
+  border-radius: 8px;
+  background: rgba(var(--v-theme-warning), 0.07);
+}
+
+.service-rating-heading,
+.service-rating-heading > div,
+.service-rating-value {
+  display: flex;
+  align-items: center;
+}
+
+.service-rating-heading {
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.service-rating-heading > div,
+.service-rating-value {
+  gap: 7px;
+}
+
+.service-rating-heading span {
+  color: rgb(var(--v-theme-on-surface));
+  font-size: 13px;
+  font-weight: 900;
+}
+
+.service-rating-value {
+  flex-wrap: wrap;
+}
+
+.service-rating-value strong {
+  color: rgb(var(--v-theme-warning));
+  font-size: 14px;
+  font-weight: 900;
 }
 
 .summary-location {

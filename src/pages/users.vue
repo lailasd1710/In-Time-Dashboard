@@ -86,7 +86,7 @@
               </div>
               <div class="user-role">{{ user.role }}</div>
               <div v-if="user.is_identity_verified" class="verification-row">
-                <v-chip color="success" size="x-small" variant="flat" prepend-icon="mdi-check-decagram-outline">
+                <v-chip class="verification-chip" color="success" size="x-small" variant="flat" prepend-icon="mdi-check-decagram-outline">
                   {{ t('users.verified') || 'Verified' }}
                 </v-chip>
                 <span v-if="user.identity_verified_at">{{ formatVerificationDate(user.identity_verified_at) }}</span>
@@ -369,6 +369,10 @@ onMounted(loadUsers)
   color: rgb(var(--v-theme-muted));
   font-size: 11px;
   font-weight: 700;
+}
+
+.verification-chip {
+  color: #fff !important;
 }
 
 .user-role {

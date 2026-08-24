@@ -13,9 +13,12 @@ import { translate } from '@/utils/translate'
 export interface DisplayComplaint extends Complaint {
   status_label: string
   status_color: string
+  outcome_label: string
+  outcome_color: string
   reason_label: string
   formatted_created_at: string
   formatted_updated_at: string
+  formatted_resolved_at: string
   complainant_avatar_label: string
   accused_avatar_label: string
 }
@@ -58,7 +61,7 @@ export const useComplaintsStore = defineStore('complaints', {
         ['pending', 'under_review', 'awaiting_documents'].includes(complaint.status),
       ).length,
     resolvedCount: (state) =>
-      state.complaints.filter((complaint) => ['resolved', 'rejected'].includes(complaint.status)).length,
+      state.complaints.filter((complaint) => complaint.status === 'resolved').length,
     withAttachmentsCount: (state) =>
       state.complaints.filter((complaint) => !!complaint.attachment_url).length,
   },
@@ -162,9 +165,12 @@ const toDisplayComplaint = (complaint: Complaint): DisplayComplaint => ({
   ...complaint,
   status_label: statusLabel(complaint.status),
   status_color: statusColor(complaint.status),
+  outcome_label: outcomeLabel(complaint.outcome),
+  outcome_color: complaint.outcome === 'justified' ? 'success' : 'secondary',
   reason_label: reasonLabel(complaint.reason),
   formatted_created_at: formattedDateTime(complaint.created_at),
   formatted_updated_at: formattedDateTime(complaint.updated_at),
+  formatted_resolved_at: formattedDateTime(complaint.resolved_at),
   complainant_avatar_label: avatarLabel(complaint.complainant.full_name),
   accused_avatar_label: avatarLabel(complaint.accused_user.full_name),
 })
@@ -175,10 +181,7 @@ const statusLabel = (status: string) => {
   if (status === 'pending') return translate('complaints.pending')
   if (status === 'under_review') return translate('complaints.underReview')
   if (status === 'awaiting_documents') return translate('complaints.awaitingDocuments')
-  if (status === 'resolved') return translate('complaints.solved')
-  if (status === 'rejected') return translate('complaints.rejected')
-  if (status === 'closed') return translate('system.statusClosed')
-  if (status === 'accepted') return translate('system.statusAccepted')
+  if (status === 'resolved') return translate('complaintLabels.resolved')
   return status
 }
 
@@ -186,10 +189,14 @@ const statusColor = (status: string) => {
   if (status === 'pending') return 'warning'
   if (status === 'under_review') return 'info'
   if (status === 'awaiting_documents') return 'warning'
-  if (['resolved', 'accepted'].includes(status)) return 'success'
-  if (status === 'rejected') return 'error'
-  if (status === 'closed') return 'secondary'
+  if (status === 'resolved') return 'success'
   return 'info'
+}
+
+const outcomeLabel = (outcome: Complaint['outcome']) => {
+  if (outcome === 'justified') return translate('complaintLabels.inFavorOfComplainant')
+  if (outcome === 'unjustified') return translate('complaintLabels.inFavorOfAccused')
+  return translate('complaints.noOutcome')
 }
 
 const reasonLabel = (reason: string) => {

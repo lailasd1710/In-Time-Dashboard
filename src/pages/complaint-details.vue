@@ -34,9 +34,20 @@
               <strong>#{{ complaint.id }}</strong>
             </div>
 
-            <v-chip :color="complaint.status_color" variant="tonal">
-              {{ complaint.status_label }}
-            </v-chip>
+            <div class="summary-statuses">
+              <v-chip :color="complaint.status_color" variant="tonal">
+                {{ complaint.status_label }}
+              </v-chip>
+
+              <v-chip
+                v-if="complaint.outcome"
+                :color="complaint.outcome_color"
+                variant="flat"
+              >
+                <v-icon start size="17">mdi-scale-balance</v-icon>
+                {{ complaint.outcome_label }}
+              </v-chip>
+            </div>
           </div>
 
           <div class="summary-section">
@@ -69,6 +80,24 @@
             <span>{{ t('common.updatedAt') }}</span>
               <strong>{{ complaint.formatted_updated_at }}</strong>
             </div>
+
+            <div v-if="complaint.serving_request_id" class="summary-cell">
+              <v-icon color="primary">mdi-file-link-outline</v-icon>
+              <span>{{ t('complaints.servingRequest') }}</span>
+              <strong>#{{ complaint.serving_request_id }}</strong>
+            </div>
+
+            <div v-if="complaint.resolved_at" class="summary-cell">
+              <v-icon color="success">mdi-check-decagram-outline</v-icon>
+              <span>{{ t('complaintLabels.resolvedAt') }}</span>
+              <strong>{{ complaint.formatted_resolved_at }}</strong>
+            </div>
+
+            <div v-if="resolvedByLabel" class="summary-cell">
+              <v-icon color="success">mdi-account-check-outline</v-icon>
+              <span>{{ t('complaintLabels.resolvedBy') }}</span>
+              <strong>{{ resolvedByLabel }}</strong>
+            </div>
           </div>
         </v-card>
 
@@ -87,6 +116,17 @@
           <div class="note-box">
               <span>{{ t('complaints.adminNote') }}</span>
               <p>{{ complaint.admin_note || t('complaints.noAdminNote') }}</p>
+          </div>
+
+          <div v-if="complaint.outcome" class="outcome-summary" :class="`outcome-summary--${complaint.outcome}`">
+            <v-icon size="26">
+              {{ complaint.outcome === 'justified' ? 'mdi-shield-check-outline' : 'mdi-shield-off-outline' }}
+            </v-icon>
+            <div>
+              <span>{{ t('complaints.finalOutcome') }}</span>
+              <strong>{{ complaint.outcome_label }}</strong>
+              <p>{{ complaint.outcome === 'justified' ? t('complaints.justifiedEffect') : t('complaints.unjustifiedEffect') }}</p>
+            </div>
           </div>
 
           <div class="attachment-box">
@@ -149,6 +189,15 @@
           </v-chip>
         </div>
 
+        <v-alert
+          v-if="complaint.documents_due_at"
+          type="info"
+          variant="tonal"
+          density="compact"
+        >
+          {{ t('complaints.advisoryDeadline') }}
+        </v-alert>
+
         <div class="documents-parties">
           <section
             v-for="party in documentParties"
@@ -206,12 +255,12 @@
         </div>
 
         <v-alert
-          v-if="bothPartiesUploaded"
+          v-if="allRequestedDocumentsUploaded"
           type="success"
           variant="tonal"
           icon="mdi-check-decagram-outline"
         >
-          {{ t('complaints.bothPartiesUploaded') }}
+          {{ t('complaints.requestedDocumentsComplete') }}
         </v-alert>
       </v-card>
 
@@ -251,7 +300,7 @@
       </v-card>
     </template>
 
-    <v-dialog v-model="statusDialog" max-width="520">
+    <v-dialog v-model="statusDialog" max-width="680" scrollable>
       <v-card class="status-dialog" elevation="12">
         <v-card-title>
           <v-icon color="primary">mdi-message-processing-outline</v-icon>
@@ -266,44 +315,102 @@
             </v-chip>
           </div>
 
-          <v-alert
-            v-if="documentsStillPending"
-            type="warning"
-            variant="tonal"
-            density="compact"
-            class="mb-4"
-          >
-            {{ t('complaints.waitForBothBeforeStatus') }}
-          </v-alert>
-
           <v-select
             v-model="statusForm.status"
             :items="statusOptions"
-          :label="t('complaints.newStatus')"
+            :label="t('complaints.newStatus')"
             variant="outlined"
             density="comfortable"
             prepend-inner-icon="mdi-list-status"
             :disabled="loadingStatusUpdate"
           />
 
+          <section v-if="statusForm.status === 'awaiting_documents'" class="decision-section">
+            <div class="decision-heading">
+              <v-icon color="warning">mdi-file-document-multiple-outline</v-icon>
+              <div>
+                <strong>{{ t('complaints.documentRequestTitle') }}</strong>
+                <span>{{ t('complaints.documentRequestSubtitle') }}</span>
+              </div>
+            </div>
+
+            <v-select
+              v-model="statusForm.documents_requested_from"
+              :items="documentsRequestedFromOptions"
+              :label="t('complaints.documentsRequestedFrom')"
+              variant="outlined"
+              density="comfortable"
+              prepend-inner-icon="mdi-account-multiple-outline"
+              :disabled="loadingStatusUpdate"
+            />
+          </section>
+
+          <section v-if="statusForm.status === 'resolved'" class="decision-section">
+            <div class="decision-heading">
+              <v-icon color="primary">mdi-scale-balance</v-icon>
+              <div>
+                <strong>{{ t('complaints.chooseOutcome') }}</strong>
+                <span>{{ t('complaints.outcomeRequiredHint') }}</span>
+              </div>
+            </div>
+
+            <div class="outcome-options">
+              <button
+                type="button"
+                class="outcome-option outcome-option--justified"
+                :class="{ 'outcome-option--selected': statusForm.outcome === 'justified' }"
+                :disabled="loadingStatusUpdate"
+                @click="statusForm.outcome = 'justified'"
+              >
+                <v-icon>mdi-shield-check-outline</v-icon>
+                <span>
+                  <strong>{{ t('complaintLabels.inFavorOfComplainant') }}</strong>
+                  <small>{{ t('complaints.justifiedChoiceHint') }}</small>
+                </span>
+                <v-icon class="selection-mark">
+                  {{ statusForm.outcome === 'justified' ? 'mdi-radiobox-marked' : 'mdi-radiobox-blank' }}
+                </v-icon>
+              </button>
+
+              <button
+                type="button"
+                class="outcome-option outcome-option--unjustified"
+                :class="{ 'outcome-option--selected': statusForm.outcome === 'unjustified' }"
+                :disabled="loadingStatusUpdate"
+                @click="statusForm.outcome = 'unjustified'"
+              >
+                <v-icon>mdi-shield-off-outline</v-icon>
+                <span>
+                  <strong>{{ t('complaintLabels.inFavorOfAccused') }}</strong>
+                  <small>{{ t('complaints.unjustifiedChoiceHint') }}</small>
+                </span>
+                <v-icon class="selection-mark">
+                  {{ statusForm.outcome === 'unjustified' ? 'mdi-radiobox-marked' : 'mdi-radiobox-blank' }}
+                </v-icon>
+              </button>
+            </div>
+
+            <v-alert
+              v-if="statusForm.outcome"
+              :type="statusForm.outcome === 'justified' ? 'warning' : 'info'"
+              variant="tonal"
+              density="compact"
+            >
+              {{ resolutionImpact }}
+            </v-alert>
+          </section>
+
           <v-textarea
             v-model="statusForm.admin_note"
-          :label="t('complaints.details')"
-            placeholder="We are looking into this matter."
+            :label="t('complaints.adminNote')"
+            :placeholder="t('complaints.adminNotePlaceholder')"
             variant="outlined"
             rows="4"
+            maxlength="500"
+            counter="500"
             prepend-inner-icon="mdi-text-box-edit-outline"
             :disabled="loadingStatusUpdate"
           />
-
-          <v-alert
-            v-if="statusForm.status === 'awaiting_documents' && complaint?.status !== 'awaiting_documents'"
-            type="info"
-            variant="tonal"
-            density="compact"
-          >
-            {{ t('complaints.awaitingDocumentsHint') }}
-          </v-alert>
         </v-card-text>
 
         <v-card-actions>
@@ -311,8 +418,13 @@
           <v-btn variant="text" :disabled="loadingStatusUpdate" @click="statusDialog = false">
           {{ t('common.cancel') }}
           </v-btn>
-          <v-btn color="primary" :loading="loadingStatusUpdate" @click="submitStatusUpdate">
-          {{ t('common.save') }}
+          <v-btn
+            :color="statusForm.status === 'resolved' ? 'success' : 'primary'"
+            :loading="loadingStatusUpdate"
+            :disabled="statusForm.status === 'resolved' && !statusForm.outcome"
+            @click="submitStatusUpdate"
+          >
+          {{ statusForm.status === 'resolved' ? t('complaints.issueDecision') : t('common.save') }}
           </v-btn>
         </v-card-actions>
       </v-card>
@@ -343,7 +455,14 @@ import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { storeToRefs } from 'pinia'
 import { useComplaintsStore } from '@/stores/complaints'
-import type { ComplaintDocument, ComplaintUser } from '@/api'
+import type {
+  ComplaintDocument,
+  ComplaintOutcome,
+  ComplaintStatus,
+  ComplaintUser,
+  DocumentsRequestedFrom,
+  UpdateComplaintStatusPayload,
+} from '@/api'
 
 const { t } = useI18n()
 
@@ -360,6 +479,13 @@ const UserPanel = defineComponent({
   },
   emits: ['open-user'],
   setup(props, { emit }) {
+    const accountStatus = computed(() => {
+      if (props.user.is_active) return t('complaints.activeAccount')
+      if (props.user.block_source === 'suspension') return t('complaints.suspendedAccount')
+      if (props.user.block_source === 'ban') return t('complaints.bannedAccount')
+      if (props.user.block_source === 'admin') return t('complaints.adminBlockedAccount')
+      return t('complaints.inactiveAccount')
+    })
     const fields = computed(() => [
       ['mdi-email-outline', t('common.email'), props.user.email],
       ['mdi-phone-outline', t('common.phone'), props.user.phone_number || t('common.unavailable')],
@@ -389,7 +515,7 @@ const UserPanel = defineComponent({
               },
               props.user.full_name,
             ),
-            h('p', props.user.is_active ? t('complaints.activeAccount') : t('complaints.inactiveAccount')),
+            h('p', accountStatus.value),
           ]),
         ]),
         h(
@@ -417,32 +543,38 @@ const {
   detailsErrorMessage: errorMessage,
 } = storeToRefs(complaintsStore)
 const statusDialog = ref(false)
-const statusForm = ref({
-  status: '',
+interface StatusForm {
+  status: ComplaintStatus
+  outcome: ComplaintOutcome | null
+  admin_note: string
+  documents_requested_from: DocumentsRequestedFrom
+}
+
+const statusForm = ref<StatusForm>({
+  status: 'pending',
+  outcome: null,
   admin_note: '',
+  documents_requested_from: 'both',
 })
 const statusOptions = computed(() => [
   {
     title: t('complaints.pending'),
     value: 'pending',
-    props: { disabled: documentsStillPending.value },
   },
   {
     title: t('complaints.underReview'),
     value: 'under_review',
-    props: { disabled: documentsStillPending.value },
   },
   { title: t('complaints.awaitingDocuments'), value: 'awaiting_documents' },
   {
-    title: t('complaints.rejected'),
-    value: 'rejected',
-    props: { disabled: documentsStillPending.value },
-  },
-  {
-    title: t('complaints.solved'),
+    title: t('complaintLabels.resolved'),
     value: 'resolved',
-    props: { disabled: documentsStillPending.value },
   },
+])
+const documentsRequestedFromOptions = computed(() => [
+  { title: t('complaints.complainant'), value: 'complainant' },
+  { title: t('complaints.complainedAgainst'), value: 'accused' },
+  { title: t('complaints.bothParties'), value: 'both' },
 ])
 type DocumentParty = 'complainant' | 'accused'
 
@@ -464,6 +596,7 @@ const normalizeDocuments = (
       || document.attachment_url
       || document.file_path
       || document.path
+      || document.stored_path
       || ''
 
     if (!url || uniqueUrls.has(url)) return []
@@ -472,6 +605,8 @@ const normalizeDocuments = (
     const name = document.name
       || document.file_name
       || document.attachment_name
+      || document.original_name
+      || document.originalFilename
       || decodeURIComponent(url.split('/').pop()?.split('?')[0] || '')
       || t('common.file')
     const isImage = document.mime_type?.startsWith('image/')
@@ -490,11 +625,12 @@ const genericDocumentsFor = (party: DocumentParty) => {
   const partyAliases = party === 'complainant'
     ? ['complainant', 'complainer']
     : ['accused', 'accused_user', 'reported_user']
-
   return complaint.value.documents.filter((document) => {
     if (document.user_id) return document.user_id === userId
-    const owner = document.party || document.owner_type || document.uploaded_by_role || ''
-    return partyAliases.includes(owner.toLowerCase())
+    if (document.uploader_id) return document.uploader_id === userId
+
+    const owner = (document.party || document.owner_type || document.uploaded_by_role || document.uploader_role || '')
+    return partyAliases.includes(String(owner).toLowerCase())
   })
 }
 
@@ -533,7 +669,7 @@ const documentsFor = (party: DocumentParty) => {
 const documentParties = computed(() => {
   if (!complaint.value) return []
 
-  return [
+  const parties = [
     {
       key: 'complainant',
       label: t('complaints.complainant'),
@@ -553,16 +689,18 @@ const documentParties = computed(() => {
       icon: 'mdi-account-cancel-outline',
     },
   ]
+  const requestedFrom = complaint.value.documents_requested_from
+
+  if (requestedFrom === 'complainant' || requestedFrom === 'accused') {
+    return parties.filter(party => party.key === requestedFrom)
+  }
+
+  return parties
 })
 
-const bothPartiesUploaded = computed(() => Boolean(
-  complaint.value?.complainant_documents_uploaded
-  && complaint.value?.accused_documents_uploaded,
-))
-
-const documentsStillPending = computed(() => Boolean(
-  complaint.value?.status === 'awaiting_documents'
-  && !bothPartiesUploaded.value,
+const allRequestedDocumentsUploaded = computed(() => Boolean(
+  documentParties.value.length
+  && documentParties.value.every(party => party.uploaded),
 ))
 
 const showDocumentsSection = computed(() => Boolean(
@@ -591,6 +729,25 @@ const formatDocumentDate = (dateString: string) => new Date(dateString).toLocale
   day: 'numeric',
   hour: '2-digit',
   minute: '2-digit',
+})
+const resolvedByLabel = computed(() => {
+  const resolver = complaint.value?.resolved_by
+
+  if (!resolver) return ''
+  return typeof resolver === 'number' ? `#${resolver}` : resolver.full_name
+})
+const resolutionImpact = computed(() => {
+  if (statusForm.value.outcome === 'justified') {
+    return complaint.value?.serving_request_id
+      ? t('complaints.justifiedImpactWithEscrow')
+      : t('complaints.justifiedImpactWithoutEscrow')
+  }
+  if (statusForm.value.outcome === 'unjustified') {
+    return complaint.value?.serving_request_id
+      ? t('complaints.unjustifiedImpactWithEscrow')
+      : t('complaints.unjustifiedImpactWithoutEscrow')
+  }
+  return ''
 })
 const snackbar = ref({
   show: false,
@@ -645,10 +802,10 @@ const openStatusDialog = () => {
   }
 
   statusForm.value = {
-    status: statusOptions.value.some(option => option.value === complaint.value?.status)
-      ? complaint.value.status
-      : 'pending',
+    status: complaint.value.status,
+    outcome: complaint.value.outcome || null,
     admin_note: complaint.value.admin_note || '',
+    documents_requested_from: complaint.value.documents_requested_from || 'both',
   }
   statusDialog.value = true
 }
@@ -658,25 +815,30 @@ const submitStatusUpdate = async () => {
     return
   }
 
-  const status = statusForm.value.status.trim()
+  const status = statusForm.value.status
   const adminNote = statusForm.value.admin_note.trim()
 
-  if (!status) {
-    showSnackbar('error', t('complaints.newStatusRequired'))
-    return
-  }
-
-
-  if (documentsStillPending.value && status !== 'awaiting_documents') {
-    showSnackbar('error', t('complaints.waitForBothBeforeStatus'))
+  if (status === 'resolved' && !statusForm.value.outcome) {
+    showSnackbar('error', t('complaintLabels.outcomeRequired'))
     return
   }
 
   try {
-    const message = await complaintsStore.updateComplaintStatus(complaint.value.id, {
+    const payload: UpdateComplaintStatusPayload = {
       status,
       admin_note: adminNote || null,
-    })
+    }
+
+    if (status === 'resolved') {
+      payload.outcome = statusForm.value.outcome
+    }
+
+    if (status === 'awaiting_documents') {
+      payload.documents_requested_from = statusForm.value.documents_requested_from
+      payload.documents_due_at = null
+    }
+
+    const message = await complaintsStore.updateComplaintStatus(complaint.value.id, payload)
 
     statusDialog.value = false
     showSnackbar('success', message)
@@ -748,6 +910,13 @@ onUnmounted(() => {
   border-radius: 8px;
   background: rgb(var(--v-theme-surface-light));
   color: rgb(var(--v-theme-primary));
+}
+
+.summary-statuses {
+  display: flex;
+  align-items: flex-end;
+  flex-direction: column;
+  gap: 7px;
 }
 
 .summary-top span,
@@ -827,10 +996,55 @@ onUnmounted(() => {
 .description-box,
 .note-box,
 .attachment-box,
+.outcome-summary,
 .summary-cell {
   border: 1px solid rgb(var(--v-theme-border));
   border-radius: 8px;
   background: rgb(var(--v-theme-surface-light));
+}
+
+.outcome-summary {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin-top: 12px;
+  padding: 14px;
+}
+
+.outcome-summary--justified {
+  border-color: rgba(var(--v-theme-success), 0.35);
+  color: rgb(var(--v-theme-success));
+}
+
+.outcome-summary--unjustified {
+  border-color: rgba(var(--v-theme-secondary), 0.35);
+  color: rgb(var(--v-theme-secondary));
+}
+
+.outcome-summary span,
+.outcome-summary strong,
+.outcome-summary p {
+  display: block;
+}
+
+.outcome-summary span {
+  color: rgb(var(--v-theme-muted));
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.outcome-summary strong {
+  margin-top: 2px;
+  color: rgb(var(--v-theme-on-surface));
+  font-size: 16px;
+  font-weight: 900;
+}
+
+.outcome-summary p {
+  margin: 5px 0 0;
+  color: rgb(var(--v-theme-muted));
+  font-size: 12px;
+  line-height: 1.6;
 }
 
 .description-box,
@@ -1177,6 +1391,97 @@ onUnmounted(() => {
   font-weight: 900;
 }
 
+.decision-section {
+  display: grid;
+  gap: 14px;
+  margin: 2px 0 18px;
+  padding: 16px;
+  border: 1px solid rgb(var(--v-theme-border));
+  border-radius: 10px;
+  background: rgb(var(--v-theme-surface-light));
+}
+
+.decision-heading {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.decision-heading strong,
+.decision-heading span {
+  display: block;
+}
+
+.decision-heading strong {
+  font-weight: 900;
+}
+
+.decision-heading span {
+  margin-top: 2px;
+  color: rgb(var(--v-theme-muted));
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.outcome-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.outcome-option {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid rgb(var(--v-theme-border));
+  border-radius: 10px;
+  background: rgb(var(--v-theme-card));
+  color: rgb(var(--v-theme-on-surface));
+  font-family: inherit;
+  text-align: start;
+  cursor: pointer;
+  transition: border-color 0.16s ease, background 0.16s ease;
+}
+
+.outcome-option:disabled {
+  cursor: default;
+  opacity: 0.7;
+}
+
+.outcome-option--justified.outcome-option--selected {
+  border-color: rgb(var(--v-theme-success));
+  background: rgba(var(--v-theme-success), 0.08);
+}
+
+.outcome-option--unjustified.outcome-option--selected {
+  border-color: rgb(var(--v-theme-info));
+  background: rgba(var(--v-theme-info), 0.08);
+}
+
+.outcome-option span,
+.outcome-option strong,
+.outcome-option small {
+  display: block;
+}
+
+.outcome-option strong {
+  font-size: 14px;
+  font-weight: 900;
+}
+
+.outcome-option small {
+  margin-top: 4px;
+  color: rgb(var(--v-theme-muted));
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.selection-mark {
+  color: rgb(var(--v-theme-primary));
+}
+
 .soft-snackbar :deep(.v-snackbar__wrapper) {
   border-radius: 16px;
   box-shadow: 0 16px 36px rgba(var(--v-theme-on-background), 0.16);
@@ -1206,8 +1511,13 @@ onUnmounted(() => {
 
   .summary-top,
   .summary-grid,
+  .outcome-options,
   :deep(.user-fields) {
     grid-template-columns: 1fr;
+  }
+
+  .summary-statuses {
+    align-items: flex-start;
   }
 }
 </style>

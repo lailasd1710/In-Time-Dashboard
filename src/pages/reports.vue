@@ -23,15 +23,6 @@
         </v-btn>
 
         <v-btn
-          color="primary"
-          prepend-icon="mdi-file-pdf-box"
-          variant="outlined"
-          @click="showPdfComingSoon"
-        >
-          {{ t('reports.exportPdf') }}
-        </v-btn>
-
-        <v-btn
           icon="mdi-refresh"
           :loading="loading"
           :title="t('common.refresh')"
@@ -134,6 +125,15 @@
             <div class="complaint-state">
               <v-chip :color="statusColor(complaint.status)" size="small" variant="tonal">
                 {{ statusLabel(complaint.status) }}
+              </v-chip>
+
+              <v-chip
+                v-if="complaint.outcome"
+                :color="complaint.outcome === 'justified' ? 'success' : 'secondary'"
+                size="x-small"
+                variant="flat"
+              >
+                {{ complaint.outcome === 'justified' ? t('complaintLabels.inFavorOfComplainant') : t('complaintLabels.inFavorOfAccused') }}
               </v-chip>
 
               <span>{{ formatDateTime(complaint.created_at) }}</span>
@@ -281,8 +281,7 @@
           { label: t('complaints.pending'), value: complaints.value.pending },
           { label: t('complaints.awaitingDocuments'), value: complaints.value.awaiting_documents },
           { label: t('complaints.underReview'), value: complaints.value.under_review },
-          { label: t('complaints.solved'), value: complaints.value.resolved },
-          { label: t('complaints.rejected'), value: complaints.value.rejected },
+          { label: t('complaintLabels.resolved'), value: complaints.value.resolved },
         ],
       },
     ]
@@ -300,8 +299,7 @@
       pending: t('complaints.pending'),
       awaiting_documents: t('complaints.awaitingDocuments'),
       under_review: t('complaints.underReview'),
-      resolved: t('complaints.solved'),
-      rejected: t('complaints.rejected'),
+      resolved: t('complaintLabels.resolved'),
     }
     return labels[status] || status
   }
@@ -311,7 +309,6 @@
     if (status === 'awaiting_documents') return 'orange'
     if (status === 'under_review') return 'info'
     if (status === 'resolved') return 'success'
-    if (status === 'rejected') return 'error'
     return 'secondary'
   }
 
@@ -375,10 +372,6 @@
     } finally {
       exportingExcel.value = false
     }
-  }
-
-  function showPdfComingSoon () {
-    snackbar.value = { show: true, color: 'info', message: t('reports.pdfComingSoon') }
   }
 
   onMounted(loadReports)

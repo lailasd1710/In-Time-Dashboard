@@ -38,7 +38,7 @@
           </v-chip>
 
           <div v-if="user.is_identity_verified" class="verification-badge">
-            <v-chip color="success" variant="flat" prepend-icon="mdi-check-decagram-outline" size="small">
+            <v-chip class="verification-chip" color="success" variant="flat" prepend-icon="mdi-check-decagram-outline" size="small">
               {{ t('users.verified') || 'Verified' }}
             </v-chip>
             <span v-if="user.identity_verified_at">
@@ -575,6 +575,10 @@ onMounted(loadUser)
   color: rgb(var(--v-theme-muted));
   font-size: 12px;
   font-weight: 700;
+}
+
+.verification-chip {
+  color: #fff !important;
 }
 
 .summary-contact {
